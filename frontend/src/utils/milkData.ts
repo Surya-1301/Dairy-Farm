@@ -13,6 +13,7 @@ type SheetRow = {
 type SheetState = {
   dayCount: number;
   rows: SheetRow[];
+  startDay?: number;
 };
 
 export type MilkChartPoint = {
@@ -43,9 +44,10 @@ function getCurrentPeriodStart(): { year: number; month: number; startDay: numbe
   return { year: now.getFullYear(), month: now.getMonth(), startDay: 16 };
 }
 
-function formatDayLabel(dayIndex: number) {
-  const { year, month, startDay } = getCurrentPeriodStart();
-  const date = new Date(year, month, startDay + dayIndex);
+function formatDayLabel(dayIndex: number, sheetStartDay?: number) {
+  const now = new Date();
+  const startDay = sheetStartDay === 16 ? 16 : (sheetStartDay === 1 ? 1 : (now.getDate() <= 15 ? 1 : 16));
+  const date = new Date(now.getFullYear(), now.getMonth(), startDay + dayIndex);
 
   return date.toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -79,7 +81,7 @@ export async function getMilkChartData(): Promise<MilkChartPoint[]> {
       .reduce((total, row) => total + (row.days?.[dayIndex] ?? 0), 0);
 
     return {
-      date: formatDayLabel(dayIndex),
+      date: formatDayLabel(dayIndex, sheet.startDay),
       morning: Number(morning.toFixed(2)),
       evening: Number(evening.toFixed(2))
     };

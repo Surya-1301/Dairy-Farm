@@ -20,6 +20,7 @@ export type SheetRow = {
 export type SheetState = {
   dayCount: number;
   rows: SheetRow[];
+  startDay?: number;
   updatedAt?: string;
 };
 
@@ -31,7 +32,7 @@ export type SheetHistoryEntry = SheetState & {
 };
 
 const INITIAL_ROWS = 50;
-const INITIAL_DAYS = 16;
+const INITIAL_DAYS = 15;
 
 const CUSTOMER_LISTS_COLLECTION = "customerLists";
 const SHEET_STATES_COLLECTION = "sheetStates";
@@ -50,10 +51,12 @@ function createEmptyRow(serialNumber: number, dayCount: number): SheetRow {
   };
 }
 
-export function createInitialSheet(): SheetState {
+export function createInitialSheet(startDay = 1): SheetState {
+  const dayCount = startDay === 16 ? 16 : 15;
   return {
-    dayCount: INITIAL_DAYS,
-    rows: Array.from({ length: INITIAL_ROWS }, (_, index) => createEmptyRow(index + 1, INITIAL_DAYS))
+    dayCount,
+    startDay,
+    rows: Array.from({ length: INITIAL_ROWS }, (_, index) => createEmptyRow(index + 1, dayCount))
   };
 }
 
@@ -67,15 +70,19 @@ function normalizeRows(rows: SheetRow[], dayCount: number): SheetRow[] {
 }
 
 function normalizeSheetState(sheet: SheetState): SheetState {
+  const startDay = sheet.startDay === 16 ? 16 : 1;
+  const dayCount = typeof sheet.dayCount === "number" && sheet.dayCount > 0 ? sheet.dayCount : (startDay === 16 ? 16 : 15);
   return {
-    dayCount: sheet.dayCount,
-    rows: normalizeRows(sheet.rows, sheet.dayCount)
+    dayCount,
+    startDay,
+    rows: normalizeRows(sheet.rows, dayCount)
   };
 }
 
 function cloneSheetState(sheet: SheetState): SheetState {
   return {
     dayCount: sheet.dayCount,
+    startDay: sheet.startDay === 16 ? 16 : 1,
     rows: sheet.rows.map((row) => ({
       ...row,
       days: [...row.days]
@@ -93,7 +100,8 @@ function trimSheetToUsedRange(sheet: SheetState): SheetState {
     }
   });
 
-  const dayCount = INITIAL_DAYS;
+  const startDay = sheet.startDay === 16 ? 16 : 1;
+  const dayCount = typeof sheet.dayCount === "number" && sheet.dayCount > 0 ? sheet.dayCount : (startDay === 16 ? 16 : 15);
   const rows = sheet.rows
     .slice(0, Math.max(1, lastUsedRow + 1))
     .map((row, index) => ({
@@ -102,7 +110,7 @@ function trimSheetToUsedRange(sheet: SheetState): SheetState {
       days: Array.from({ length: dayCount }, (_, dayIndex) => row.days[dayIndex] ?? 0)
     }));
 
-  return { dayCount, rows };
+  return { dayCount, startDay, rows };
 }
 
 function normalizeCustomers(customers: Customer[]): Customer[] {
@@ -158,11 +166,12 @@ export async function getSheetByEmail(email: string, forceServer = false): Promi
   }
 
   const data = snapshot.data() as Partial<SheetState> & { updatedAt?: string };
-  const rawDayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : INITIAL_DAYS;
-  const dayCount = Math.max(INITIAL_DAYS, rawDayCount);
-  const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet().rows;
+  const startDay = data.startDay === 16 ? 16 : 1;
+  const rawDayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : (startDay === 16 ? 16 : 15);
+  const dayCount = rawDayCount;
+  const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet(startDay).rows;
 
-  return { dayCount, rows, updatedAt: data.updatedAt };
+  return { dayCount, startDay, rows, updatedAt: data.updatedAt };
 }
 
 export function subscribeSheetByEmail(email: string, callback: (sheet: SheetState) => void): () => void {
@@ -173,10 +182,11 @@ export function subscribeSheetByEmail(email: string, callback: (sheet: SheetStat
     if (!snapshot.exists() || snapshot.metadata.hasPendingWrites) return;
 
     const data = snapshot.data() as Partial<SheetState>;
-    const rawDayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : INITIAL_DAYS;
-    const dayCount = Math.max(INITIAL_DAYS, rawDayCount);
-    const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet().rows;
-    callback({ dayCount, rows });
+    const startDay = data.startDay === 16 ? 16 : 1;
+    const rawDayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : (startDay === 16 ? 16 : 15);
+    const dayCount = rawDayCount;
+    const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet(startDay).rows;
+    callback({ dayCount, startDay, rows });
   });
 }
 
@@ -272,12 +282,16 @@ export async function archiveSheetByEmail(email: string, sheet: SheetState, name
   };
 
   await saveHistoryByEmail(email, [entry, ...history]);
+  const currentStartDay = normalizedSheet.startDay === 16 ? 16 : 1;
+  const nextStartDay = currentStartDay === 1 ? 16 : 1;
+  const nextDayCount = nextStartDay === 16 ? 16 : 15;
   const nextSheet: SheetState = {
-    dayCount: INITIAL_DAYS,
+    dayCount: nextDayCount,
+    startDay: nextStartDay,
     rows: normalizedSheet.rows.map((row, index) => ({
       ...row,
       serialNumber: index + 1,
-      days: Array.from({ length: INITIAL_DAYS }, () => 0)
+      days: Array.from({ length: nextDayCount }, () => 0)
     }))
   };
 
@@ -322,12 +336,13 @@ export async function getAllSheets(): Promise<Array<{ email: string; sheet: Shee
   const snapshot = await getDocs(collection(db, SHEET_STATES_COLLECTION));
   return snapshot.docs.map((item) => {
     const data = item.data() as Partial<SheetState>;
-    const dayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : INITIAL_DAYS;
-    const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet().rows;
+    const startDay = data.startDay === 16 ? 16 : 1;
+    const dayCount = typeof data.dayCount === "number" && data.dayCount > 0 ? data.dayCount : (startDay === 16 ? 16 : 15);
+    const rows = Array.isArray(data.rows) && data.rows.length > 0 ? normalizeRows(data.rows, dayCount) : createInitialSheet(startDay).rows;
 
     return {
       email: item.id,
-      sheet: { dayCount, rows }
+      sheet: { dayCount, startDay, rows }
     };
   });
 }

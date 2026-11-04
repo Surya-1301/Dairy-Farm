@@ -23,7 +23,7 @@ import {
   type Customer
 } from "../firebase/data";
 
-const INITIAL_DAYS = 16;
+const INITIAL_DAYS = 15;
 
 // Group a customer's shift records together by name, regardless of their position
 // in the underlying list (a customer's Morning/Evening records are not always adjacent).
@@ -272,6 +272,7 @@ function getActiveHistoryStorageKey(email: string): string {
 function cloneSheetState(state: SheetState): SheetState {
   return {
     dayCount: state.dayCount,
+    startDay: state.startDay === 16 ? 16 : 1,
     rows: state.rows.map((row) => ({
       ...row,
       days: [...row.days]
@@ -280,13 +281,16 @@ function cloneSheetState(state: SheetState): SheetState {
 }
 
 function normalizeSheetState(state: SheetState): SheetState {
+  const startDay = state.startDay === 16 ? 16 : 1;
+  const dayCount = typeof state.dayCount === "number" && state.dayCount > 0 ? state.dayCount : (startDay === 16 ? 16 : 15);
   return {
-    dayCount: state.dayCount,
+    dayCount,
+    startDay,
     rows: state.rows.map((row, index) => ({
       ...row,
       serialNumber: index + 1,
       days: Array.from(
-        { length: state.dayCount },
+        { length: dayCount },
         (_, dayIndex) => row.days?.[dayIndex] ?? 0
       )
     }))
@@ -522,16 +526,9 @@ function CustomerTable() {
   const undoStackRef = useRef<SheetState[]>([]);
   const redoStackRef = useRef<SheetState[]>([]);
 
-  // Mobile View Enhancements State
-  const [mobileViewMode, setMobileViewMode] = useState<"daily" | "table">(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 768) {
-      return "daily";
-    }
-    return "table";
-  });
+  // Mobile Daily Entry State
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [dailyShiftFilter, setDailyShiftFilter] = useState<"All" | "M" | "E">("All");
-  const [showMobileActionMenu, setShowMobileActionMenu] = useState(false);
   const [focusedCell, setFocusedCell] = useState<{
     serialNumber: number;
     rowIndex: number;
@@ -552,6 +549,7 @@ function CustomerTable() {
   const [addCustomerError, setAddCustomerError] = useState("");
 
   const { rows, dayCount } = sheetState;
+  const startDay = sheetState.startDay === 16 ? 16 : 1;
 
   useEffect(() => {
     const activeUser = getActiveUser();
@@ -703,8 +701,14 @@ function CustomerTable() {
   };
 
   const queueAutoSave = (state: SheetState, historyId: string | null = activeHistoryIdRef.current) => {
+    const currentStartDay = sheetState.startDay === 16 ? 16 : 1;
+    const resolvedStartDay =
+      state.startDay === 16 || state.startDay === 1 ? state.startDay : currentStartDay;
     pendingAutoSaveRef.current = {
-      state: normalizeSheetState(state),
+      state: normalizeSheetState({
+        ...state,
+        startDay: resolvedStartDay
+      }),
       historyId
     };
     setSaveStatus("saving");
@@ -798,12 +802,14 @@ function CustomerTable() {
             return prev;
           }
 
+          const prevStartDay = prev.startDay === 16 ? 16 : 1;
           const fallbackRows = normalizeRows(
-            createInitialSheet().rows,
+            createInitialSheet(prevStartDay).rows,
             prevDayCount
           );
           const fallbackState = {
             dayCount: prevDayCount,
+            startDay: prevStartDay,
             rows: fallbackRows
           };
 
@@ -861,6 +867,7 @@ function CustomerTable() {
         if (changed) {
           const nextState = {
             dayCount: prevDayCount,
+            startDay: prev.startDay === 16 ? 16 : 1,
             rows: nextRows
           };
 
@@ -907,6 +914,7 @@ function CustomerTable() {
         if (historyEntry) {
           initialSheet = {
             dayCount: historyEntry.dayCount,
+            startDay: historyEntry.startDay,
             rows: normalizeRows(historyEntry.rows, historyEntry.dayCount)
           };
           activeHistoryIdRef.current = historyEntry.id;
@@ -920,6 +928,7 @@ function CustomerTable() {
           const currentSheet = await getSheetByEmail(activeUser.email);
           initialSheet = {
             dayCount: currentSheet.dayCount,
+            startDay: currentSheet.startDay,
             rows: normalizeRows(currentSheet.rows, currentSheet.dayCount)
           };
           window.sessionStorage.removeItem(storageKey);
@@ -930,6 +939,7 @@ function CustomerTable() {
         const currentSheet = await getSheetByEmail(activeUser.email);
         initialSheet = {
           dayCount: currentSheet.dayCount,
+          startDay: currentSheet.startDay,
           rows: normalizeRows(currentSheet.rows, currentSheet.dayCount)
         };
       }
@@ -965,6 +975,7 @@ function CustomerTable() {
 
         setSheetState({
           dayCount: remoteEntry.dayCount,
+          startDay: remoteEntry.startDay,
           rows: normalizeRows(remoteEntry.rows, remoteEntry.dayCount)
         });
         setSaveStatus("saved");
@@ -990,6 +1001,7 @@ function CustomerTable() {
 
           setSheetState({
             dayCount: nextSheet.dayCount,
+            startDay: nextSheet.startDay,
             rows: normalizeRows(nextSheet.rows, nextSheet.dayCount)
           });
           setSaveStatus("saved");
@@ -1009,7 +1021,13 @@ function CustomerTable() {
   }, []);
 
   const saveState = (nextState: SheetState) => {
-    const normalizedState = normalizeSheetState(nextState);
+    const currentStartDay = sheetState.startDay === 16 ? 16 : 1;
+    const resolvedStartDay =
+      nextState.startDay === 16 || nextState.startDay === 1 ? nextState.startDay : currentStartDay;
+    const normalizedState = normalizeSheetState({
+      ...nextState,
+      startDay: resolvedStartDay
+    });
     const currentState = cloneSheetState(sheetState);
 
     undoStackRef.current.push(currentState);
@@ -1086,7 +1104,9 @@ function CustomerTable() {
   };
 
   const openSaveNameModal = () => {
-    setSheetNameInput("");
+    const currentStartDay = sheetState.startDay === 16 ? 16 : 1;
+    const defaultName = currentStartDay === 16 ? "Day 16 - Day 31" : "Day 1 - Day 15";
+    setSheetNameInput(defaultName);
     setShowSaveNameModal(true);
   };
 
@@ -1100,10 +1120,46 @@ function CustomerTable() {
     const normalizedCurrent = normalizeSheetState(sheetState);
 
     if (!activeHistoryId) {
-      const savedEntry = await saveSheetToHistoryByEmail(activeUser.email, normalizedCurrent, sheetNameInput);
+      const currentStartDay = normalizedCurrent.startDay === 16 ? 16 : 1;
+      const defaultName = currentStartDay === 16 ? "Day 16 - Day 31" : "Day 1 - Day 15";
+      const finalName = sheetNameInput.trim() || defaultName;
+
+      const savedEntry = await saveSheetToHistoryByEmail(activeUser.email, normalizedCurrent, finalName);
       const nextHistory = [savedEntry, ...historyEntriesRef.current];
       historyEntriesRef.current = nextHistory;
       setHistoryEntries(nextHistory);
+
+      // Toggle period: If saving (Day 1 - Day 15), next is (Day 16 - Day 31) && vice versa
+      const nextStartDay = currentStartDay === 1 ? 16 : 1;
+      const nextDayCount = nextStartDay === 16 ? 16 : 15;
+
+      const emptySheet: SheetState = {
+        dayCount: nextDayCount,
+        startDay: nextStartDay,
+        rows: normalizedCurrent.rows.map((row, index) => ({
+          ...row,
+          serialNumber: index + 1,
+          days: Array.from({ length: nextDayCount }, () => 0)
+        }))
+      };
+
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+      pendingAutoSaveRef.current = null;
+
+      await saveSheetByEmail(activeUser.email, emptySheet);
+      setSheetState(emptySheet);
+      setEditingDayCell(null);
+      setFocusedCell(null);
+      setSelectedDayIndices([]);
+      setSelectedRowIndices([]);
+      setSelectedDayIndex(0);
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      setSaveStatus("saved");
+      notifyMilkDataChanged();
       setShowSaveNameModal(false);
       return;
     }
@@ -1168,6 +1224,7 @@ function CustomerTable() {
     try {
       const nextSheet = {
         dayCount: entry.dayCount,
+        startDay: entry.startDay === 16 ? 16 : 1,
         rows: entry.rows
       };
       activeHistoryIdRef.current = entry.id;
@@ -1210,6 +1267,7 @@ function CustomerTable() {
       const currentSheet = await getSheetByEmail(activeUser.email, true);
       setSheetState({
         dayCount: currentSheet.dayCount,
+        startDay: currentSheet.startDay === 16 ? 16 : 1,
         rows: normalizeRows(currentSheet.rows, currentSheet.dayCount)
       });
       navigate("/customer-details", { replace: true });
@@ -1235,7 +1293,7 @@ function CustomerTable() {
       return row;
     });
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
   };
 
   const updateShift = (serialNumber: number, shift: string) => {
@@ -1248,7 +1306,7 @@ function CustomerTable() {
       row.serialNumber === serialNumber ? { ...row, shift } : row
     );
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
   };
 
   const updateDayValue = (serialNumber: number, dayIndex: number, value: string) => {
@@ -1266,7 +1324,7 @@ function CustomerTable() {
       return { ...row, days: nextDays };
     });
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
   };
 
   const scrollToInputOnMobile = (element: HTMLElement | null) => {
@@ -1305,15 +1363,6 @@ function CustomerTable() {
         scrollToInputOnMobile(nextInput);
       }
     }
-  };
-
-  const jumpToDay = (startDay: number) => {
-    if (!tableContainerRef.current) return;
-    const scrollPosition = Math.max(0, (startDay - 1) * 60);
-    tableContainerRef.current.scrollTo({
-      left: scrollPosition,
-      behavior: "smooth"
-    });
   };
 
   const getGroupBounds = (rowIndex: number) => {
@@ -1384,7 +1433,7 @@ function CustomerTable() {
     setSelectedRowIndices([]);
     lastSelectedRowIndexRef.current = null;
     setRowHeights(nextHeights);
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
 
     setActiveDrag(null);
     setDragOverIndex(null);
@@ -1432,7 +1481,7 @@ function CustomerTable() {
     });
     setSelectedDayIndices([]);
     lastSelectedDayIndexRef.current = null;
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
     setActiveDrag(null);
     setDragOverIndex(null);
   };
@@ -1650,7 +1699,7 @@ function CustomerTable() {
           nextHeights[targetIndex] = payload.rowHeights[offset] ?? DEFAULT_ROW_HEIGHT;
         });
 
-        saveState({ dayCount: nextDayCount, rows: nextRows });
+        saveState({ dayCount: nextDayCount, startDay, rows: nextRows });
         setRowHeights(nextHeights);
         setSelectedRowIndices([]);
         lastSelectedRowIndexRef.current = null;
@@ -1691,7 +1740,7 @@ function CustomerTable() {
           nextWidths[targetDayIndex] = Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, width));
         });
 
-        saveState({ dayCount: nextDayCount, rows: nextRows });
+        saveState({ dayCount: nextDayCount, startDay, rows: nextRows });
         setColumnWidths({ ...currentWidths, days: nextWidths });
         setSelectedDayIndices([]);
         lastSelectedDayIndexRef.current = null;
@@ -1952,7 +2001,7 @@ function CustomerTable() {
       serialNumber: index + 1
     }));
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
     setRowHeights((current) => normalizeRowHeights(current, nextRows.length));
     setShowAddCustomerModal(false);
     setNewCustomerName("");
@@ -1969,7 +2018,7 @@ function CustomerTable() {
         serialNumber: index + 1
       }));
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
     setRowHeights((current) => current.filter((_, index) => index !== rowIndex));
     setSelectedRowIndices((current) =>
       current.filter((i) => i !== rowIndex).map((i) => (i > rowIndex ? i - 1 : i))
@@ -2024,7 +2073,7 @@ function CustomerTable() {
         serialNumber: index + 1
       }));
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
     setRowHeights((current) => current.filter((_, index) => !selected.has(index)));
     setSelectedRowIndices([]);
     lastSelectedRowIndexRef.current = null;
@@ -2041,14 +2090,14 @@ function CustomerTable() {
       days: row.days.filter((_, index) => !selected.has(index))
     }));
 
-    saveState({ dayCount: dayCount - selectedDayIndices.length, rows: nextRows });
+    saveState({ dayCount: dayCount - selectedDayIndices.length, startDay, rows: nextRows });
     setSelectedDayIndices([]);
     lastSelectedDayIndexRef.current = null;
   };
 
   const addRow = () => {
     const nextRows = [...rows, createEmptyRow(rows.length + 1, dayCount)];
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
   };
 
   const removeRow = () => {
@@ -2061,7 +2110,7 @@ function CustomerTable() {
       serialNumber: index + 1
     }));
 
-    saveState({ dayCount, rows: nextRows });
+    saveState({ dayCount, startDay, rows: nextRows });
     setRowHeights((current) => normalizeRowHeights(current, Math.max(1, rows.length - 1)));
     setSelectedRowIndices([]);
     lastSelectedRowIndexRef.current = null;
@@ -2073,7 +2122,7 @@ function CustomerTable() {
       days: [...row.days, 0]
     }));
 
-    saveState({ dayCount: dayCount + 1, rows: nextRows });
+    saveState({ dayCount: dayCount + 1, startDay, rows: nextRows });
     setColumnWidths((current) => ({ ...current, days: [...normalizeColumnWidths(current, dayCount).days, DEFAULT_DAY_WIDTH] }));
   };
 
@@ -2087,7 +2136,7 @@ function CustomerTable() {
       days: row.days.slice(0, -1)
     }));
 
-    saveState({ dayCount: dayCount - 1, rows: nextRows });
+    saveState({ dayCount: dayCount - 1, startDay, rows: nextRows });
     setColumnWidths((current) => ({ ...current, days: current.days.slice(0, -1) }));
     setSelectedDayIndices((current) => current.filter((index) => index < dayCount - 1));
     lastSelectedDayIndexRef.current = null;
@@ -2107,6 +2156,7 @@ function CustomerTable() {
     const currentSheet = await getSheetByEmail(activeUser.email, true);
     setSheetState({
       dayCount: currentSheet.dayCount,
+      startDay: currentSheet.startDay,
       rows: normalizeRows(currentSheet.rows, currentSheet.dayCount)
     });
     setSaveStatus("saved");
@@ -2141,41 +2191,34 @@ function CustomerTable() {
       {/* Mobile Top Controls (< md only) */}
       <div className="flex flex-col gap-2.5 md:hidden">
         <div className="flex items-center justify-between gap-2">
-          {/* Segmented Mode Switcher */}
-          <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-white/10">
-            <button
-              type="button"
-              onClick={() => setMobileViewMode("daily")}
-              className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition dark:bg-[#2c2c2c] dark:text-white"
-            >
-              <span>📅</span>
-              <span>Daily Entry</span>
-            </button>
-            {/* Table section temporarily hidden on mobile */}
-          </div>
+          {/* Period Badge */}
+          <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700 dark:border-brand-800/60 dark:bg-brand-950/40 dark:text-brand-300">
+            📅 {startDay === 16 ? "Day 16–31" : "Day 1–15"}
+          </span>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => {
+                setNewCustomerName("");
+                setNewCustomerShift("Both");
+                setAddCustomerError("");
+                setShowAddCustomerModal(true);
+              }}
+              className="flex min-h-[40px] items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 shadow-sm active:scale-95 touch-manipulation cursor-pointer dark:border-brand-800/60 dark:bg-brand-950/40 dark:text-brand-300"
+            >
+              <span className="text-sm font-extrabold leading-none">+</span>
+              <span>Customer</span>
+            </button>
+            <button
+              type="button"
               onClick={openSaveNameModal}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-sm active:scale-95 touch-manipulation cursor-pointer"
+              className="flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 touch-manipulation cursor-pointer"
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
               </svg>
               <span>Save</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setShowMobileActionMenu(true);
-              }}
-              aria-label="Open sheet actions"
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-slate-100 text-sm font-bold text-slate-700 shadow-sm transition active:scale-95 touch-manipulation dark:border-[#444] dark:bg-[#2a2a2a] dark:text-slate-200"
-            >
-              •••
             </button>
           </div>
         </div>
@@ -2314,7 +2357,13 @@ function CustomerTable() {
         <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="save-sheet-title">
           <div className="w-full max-w-sm rounded-2xl bg-white p-4 shadow-2xl dark:border dark:border-[#444] dark:bg-[#212121] sm:p-5">
             <h3 id="save-sheet-title" className="text-base font-semibold text-slate-800 dark:text-white">Name this sheet</h3>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Give this saved sheet a name so it's easy to find in History.</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {activeHistoryId
+                ? "Give this saved sheet a name so it's easy to find in History."
+                : startDay === 16
+                ? "Save this sheet (Day 16 – Day 31) to History. The current sheet will update to Day 1 – Day 15 with empty values."
+                : "Save this sheet (Day 1 – Day 15) to History. The current sheet will update to Day 16 – Day 31 with empty values."}
+            </p>
             <input
               type="text"
               autoFocus
@@ -2414,203 +2463,6 @@ function CustomerTable() {
                 Cancel
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* Mobile Sheet Actions Menu Drawer */}
-      {showMobileActionMenu && typeof document !== "undefined" && createPortal(
-        <div
-          className="fixed inset-0 z-[150] flex items-end justify-center bg-black/60 backdrop-blur-sm p-0 sm:items-center sm:p-4 md:hidden"
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowMobileActionMenu(false);
-            }
-          }}
-        >
-          <div
-            className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl dark:border dark:border-[#444] dark:bg-[#212121] sm:rounded-2xl"
-            style={{ paddingBottom: "max(1.75rem, env(safe-area-inset-bottom, 24px))" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {mobileViewMode === "table" ? "Table Actions" : "Sheet Actions"}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {mobileViewMode === "table" ? "Manage rows, columns, and history" : "Add customers and manage history"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMobileActionMenu(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-500 hover:bg-slate-200 active:scale-95 touch-manipulation dark:bg-white/10 dark:text-slate-300"
-                aria-label="Close sheet actions"
-              >
-                ✕
-              </button>
-            </div>
-
-            {mobileViewMode === "table" ? (
-              /* Restored full original actions for Table version */
-              <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    addRow();
-                    setShowMobileActionMenu(false);
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800 hover:bg-slate-100 active:scale-95 touch-manipulation dark:border-[#444] dark:bg-white/5 dark:text-white"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+</span>
-                  <span>Add Row</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    addColumn();
-                    setShowMobileActionMenu(false);
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800 hover:bg-slate-100 active:scale-95 touch-manipulation dark:border-[#444] dark:bg-white/5 dark:text-white"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">+</span>
-                  <span>Add Day Column</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeRow();
-                    setShowMobileActionMenu(false);
-                  }}
-                  disabled={rows.length <= 1}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800 hover:bg-slate-100 active:scale-95 disabled:opacity-50 touch-manipulation dark:border-[#444] dark:bg-white/5 dark:text-white"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-200 font-bold text-slate-700 dark:bg-white/10 dark:text-slate-300">−</span>
-                  <span>Remove Row</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeColumn();
-                    setShowMobileActionMenu(false);
-                  }}
-                  disabled={dayCount <= 1}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800 hover:bg-slate-100 active:scale-95 disabled:opacity-50 touch-manipulation dark:border-[#444] dark:bg-white/5 dark:text-white"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-200 font-bold text-slate-700 dark:bg-white/10 dark:text-slate-300">−</span>
-                  <span>Remove Column</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeSelectedRows();
-                    setShowMobileActionMenu(false);
-                  }}
-                  disabled={selectedRowIndices.length === 0 || rows.length - selectedRowIndices.length < 1}
-                  className="col-span-2 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 hover:bg-rose-100 active:scale-95 disabled:opacity-40 touch-manipulation dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
-                >
-                  <span className="flex items-center gap-2">
-                    <span>🗑️</span>
-                    <span>Delete Selected Rows</span>
-                  </span>
-                  <span className="rounded-full bg-rose-200/70 px-2 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-900 dark:text-rose-200">
-                    {selectedRowIndices.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeSelectedColumns();
-                    setShowMobileActionMenu(false);
-                  }}
-                  disabled={selectedDayIndices.length === 0 || dayCount - selectedDayIndices.length < 1}
-                  className="col-span-2 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700 hover:bg-rose-100 active:scale-95 disabled:opacity-40 touch-manipulation dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
-                >
-                  <span className="flex items-center gap-2">
-                    <span>🗑️</span>
-                    <span>Delete Selected Columns</span>
-                  </span>
-                  <span className="rounded-full bg-rose-200/70 px-2 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-900 dark:text-rose-200">
-                    {selectedDayIndices.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileActionMenu(false);
-                    void archiveToHistory("");
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 hover:bg-amber-100 active:scale-95 touch-manipulation dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
-                >
-                  <span>📁</span>
-                  <span>Archive</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileActionMenu(false);
-                    openChangeSheetModal();
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-indigo-800 hover:bg-indigo-100 active:scale-95 touch-manipulation dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300"
-                >
-                  <span>🗄️</span>
-                  <span>Archived Sheets</span>
-                </button>
-              </div>
-            ) : (
-              /* Daily Entry Mode Actions */
-              <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileActionMenu(false);
-                    setNewCustomerName("");
-                    setNewCustomerShift("Both");
-                    setAddCustomerError("");
-                    setShowAddCustomerModal(true);
-                  }}
-                  className="col-span-2 flex items-center justify-center gap-2 rounded-xl bg-brand-500 p-3.5 text-xs font-bold text-white shadow-sm hover:bg-brand-600 active:scale-95 touch-manipulation"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20 text-base font-extrabold">+</span>
-                  <span>Add Customer</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileActionMenu(false);
-                    void archiveToHistory("");
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 hover:bg-amber-100 active:scale-95 touch-manipulation dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
-                >
-                  <span>📁</span>
-                  <span>Archive</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMobileActionMenu(false);
-                    openChangeSheetModal();
-                  }}
-                  className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-indigo-800 hover:bg-indigo-100 active:scale-95 touch-manipulation dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300"
-                >
-                  <span>🗄️</span>
-                  <span>Archived Sheets</span>
-                </button>
-              </div>
-            )}
           </div>
         </div>,
         document.body
@@ -2784,8 +2636,8 @@ function CustomerTable() {
         document.body
       )}
 
-      {/* Daily Quick Entry Mode View on Mobile */}
-      <div className={`${mobileViewMode === "daily" ? "flex flex-col gap-3" : "hidden"} md:hidden w-full flex-1 min-h-0`}>
+      {/* Daily Quick Entry View on Mobile (< md only) */}
+      <div className="flex md:hidden flex-col gap-3 w-full flex-1 min-h-0">
         {/* Day Stepper & Carousel */}
         <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-2.5 dark:border-[#333] dark:bg-white/5">
           <button
@@ -2799,10 +2651,10 @@ function CustomerTable() {
           </button>
           <div className="text-center">
             <span className="block text-sm font-extrabold text-slate-900 dark:text-white">
-              Day {selectedDayIndex + 1}
+              Day {startDay + selectedDayIndex}
             </span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              of {dayCount} days
+              {startDay === 16 ? "Period: Day 16–31" : "Period: Day 1–15"} ({selectedDayIndex + 1} of {dayCount})
             </span>
           </div>
           <button
@@ -2829,7 +2681,7 @@ function CustomerTable() {
                   : "border border-slate-200 bg-white text-slate-600 dark:border-[#444] dark:bg-white/5 dark:text-slate-300"
               }`}
             >
-              Day {dIdx + 1}
+              Day {startDay + dIdx}
             </button>
           ))}
         </div>
@@ -2869,7 +2721,7 @@ function CustomerTable() {
                   <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-[#383838] dark:bg-[#1a1a1a]">
                     <div>
                       <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Day {selectedDayIndex + 1} Total
+                        Day {startDay + selectedDayIndex} Total
                       </span>
                       <span className="font-mono text-base font-extrabold text-brand-600 dark:text-brand-400">
                         ₹{rows.reduce((sum, r) => sum + (r.days[selectedDayIndex] ?? 0), 0)}
@@ -3049,7 +2901,7 @@ function CustomerTable() {
                     <div className="mt-3.5 -mx-3.5 -mb-3.5 flex items-center justify-between rounded-b-2xl border-t border-slate-200 bg-slate-50/90 px-4 py-3 dark:border-[#383838] dark:bg-white/5">
                       <div>
                         <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Day {selectedDayIndex + 1} Total
+                          Day {startDay + selectedDayIndex} Total
                         </span>
                         <span className="font-mono text-base font-extrabold text-brand-600 dark:text-brand-400">
                           ₹{rows.reduce((sum, r) => sum + (r.days[selectedDayIndex] ?? 0), 0)}
@@ -3072,20 +2924,8 @@ function CustomerTable() {
         </div>
       </div>
 
-      {/* Table Matrix View (Always active on md: / tablet / desktop, togglable on mobile) */}
-      <div className={`${mobileViewMode === "table" ? "flex flex-col gap-2" : "hidden"} md:flex md:flex-col md:flex-1 md:min-h-0 w-full`}>
-        {/* Day Jumper Ribbon on Mobile */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1 px-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] text-xs font-semibold md:hidden">
-          <span className="text-[11px] text-slate-400 whitespace-nowrap">Jump:</span>
-          <button type="button" onClick={() => jumpToDay(1)} className="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm active:scale-95 dark:border-[#444] dark:bg-white/5 dark:text-slate-200">Days 1–5</button>
-          <button type="button" onClick={() => jumpToDay(6)} className="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm active:scale-95 dark:border-[#444] dark:bg-white/5 dark:text-slate-200">Days 6–10</button>
-          <button type="button" onClick={() => jumpToDay(11)} className="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm active:scale-95 dark:border-[#444] dark:bg-white/5 dark:text-slate-200">Days 11–15</button>
-          {dayCount > 15 && (
-            <button type="button" onClick={() => jumpToDay(16)} className="shrink-0 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 shadow-sm active:scale-95 dark:border-[#444] dark:bg-white/5 dark:text-slate-200">Days 16–{dayCount}</button>
-          )}
-          <button type="button" onClick={() => jumpToDay(dayCount + 1)} className="shrink-0 px-2.5 py-1 rounded-lg bg-brand-500 text-white font-bold shadow-sm active:scale-95">Totals ➔</button>
-        </div>
-
+      {/* Table Matrix View (Desktop & Tablet: md: and up) */}
+      <div className="hidden md:flex md:flex-col md:flex-1 md:min-h-0 w-full">
         <div
           ref={tableContainerRef}
           className="w-full min-h-0 min-w-0 max-w-full flex-1 overflow-auto rounded-md dark:bg-[#161616] [scrollbar-width:thin] [-webkit-overflow-scrolling:touch] max-h-[70dvh] md:max-h-none touch-pan-x touch-pan-y"
@@ -3163,10 +3003,10 @@ function CustomerTable() {
                     <button
                       type="button"
                       onClick={(event) => selectDayColumn(index, event)}
-                      aria-label={`Select Day ${index + 1} column`}
+                      aria-label={`Select Day ${startDay + index} column`}
                       className="flex min-h-10 w-full cursor-pointer select-none flex-col items-center justify-center rounded px-1 text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <span>Day {index + 1}</span>
+                      <span>Day {startDay + index}</span>
                     </button>
                     <span
                       onPointerDown={(event) => startColumnResize(`day:${index}`, columnWidths.days[index], event)}
@@ -3366,7 +3206,7 @@ function CustomerTable() {
                           autoComplete="off"
                           enterKeyHint="next"
                           placeholder={activeHistoryId ? "-" : undefined}
-                          aria-label={`${row.customerName || "Customer"} Day ${dayIndex + 1}`}
+                          aria-label={`${row.customerName || "Customer"} Day ${startDay + dayIndex}`}
                           value={
                             editingDayCell &&
                             editingDayCell.serialNumber === row.serialNumber &&

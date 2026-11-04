@@ -132,13 +132,14 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
     { align: "center" }
   );
 
+  const startDay = entry.startDay === 16 ? 16 : 1;
   const head = [[
     "S No",
     "Customer Name",
     "Shift",
     ...Array.from(
       { length: effectiveDayCount },
-      (_, index) => `Day ${index + 1}`
+      (_, index) => `Day ${startDay + index}`
     ),
     "Total"
   ]];
@@ -342,12 +343,13 @@ function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number) {
     subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
     worksheet.getRow(2).height = 18;
 
+    const startDay = entry.startDay === 16 ? 16 : 1;
     const headerRowIndex = 4;
     const headerValues = [
       "S No",
       "Customer Name",
       "Shift",
-      ...Array.from({ length: effectiveDayCount }, (_, i) => `Day ${i + 1}`),
+      ...Array.from({ length: effectiveDayCount }, (_, i) => `Day ${startDay + i}`),
       "Total",
     ];
     const headerRow = worksheet.getRow(headerRowIndex);
@@ -824,11 +826,14 @@ function History() {
                             <th className="py-2.5 px-2 w-12 border-r border-slate-200 dark:border-[#2e2e2e]">S.No</th>
                             <th className="py-2.5 px-3 text-left border-r border-slate-200 dark:border-[#2e2e2e]">Customer Name</th>
                             <th className="py-2.5 px-2 w-14 border-r border-slate-200 dark:border-[#2e2e2e]">Shift</th>
-                            {Array.from({ length: effectiveDayCount }, (_, dayIndex) => (
-                              <th key={dayIndex} className="py-2.5 px-2 border-r border-slate-200 dark:border-[#2e2e2e]">
-                                Day {dayIndex + 1}
-                              </th>
-                            ))}
+                            {Array.from({ length: effectiveDayCount }, (_, dayIndex) => {
+                              const startDay = entry.startDay === 16 ? 16 : 1;
+                              return (
+                                <th key={dayIndex} className="py-2.5 px-2 border-r border-slate-200 dark:border-[#2e2e2e]">
+                                  Day {startDay + dayIndex}
+                                </th>
+                              );
+                            })}
                             <th className="py-2.5 px-3 font-bold text-blue-600 dark:text-blue-400">Total</th>
                           </tr>
                         </thead>

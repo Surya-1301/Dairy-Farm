@@ -121,13 +121,14 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
     { align: "center" }
   );
 
+  const startDay = entry.startDay === 16 ? 16 : 1;
   const head = [[
     "S No",
     "Customer Name",
     "Shift",
     ...Array.from(
       { length: effectiveDayCount },
-      (_, index) => `Day ${index + 1}`
+      (_, index) => `Day ${startDay + index}`
     ),
     "Total"
   ]];
@@ -323,12 +324,13 @@ function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number, _ow
     subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
     worksheet.getRow(2).height = 18;
 
+    const startDay = entry.startDay === 16 ? 16 : 1;
     const headerRowIndex = 4;
     const headerValues = [
       "S No",
       "Customer Name",
       "Shift",
-      ...Array.from({ length: effectiveDayCount }, (_, i) => `Day ${i + 1}`),
+      ...Array.from({ length: effectiveDayCount }, (_, i) => `Day ${startDay + i}`),
       "Total",
     ];
     const headerRow = worksheet.getRow(headerRowIndex);
@@ -1555,11 +1557,14 @@ export default function OwnerDashboard() {
                               <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-12">S No</th>
                               <th className="border border-slate-300 px-3 py-2.5 text-left dark:border-[#444] min-w-[160px]">Customer Name</th>
                               <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-14">Shift</th>
-                              {Array.from({ length: activeSheet.dayCount }, (_, index) => (
-                                <th key={`selected-day-${index + 1}`} className="border border-slate-300 px-1 py-2.5 dark:border-[#444] min-w-[38px]">
-                                  D{index + 1}
-                                </th>
-                              ))}
+                              {Array.from({ length: activeSheet.dayCount }, (_, index) => {
+                                const startDay = activeSheet.startDay === 16 ? 16 : 1;
+                                return (
+                                  <th key={`selected-day-${index + 1}`} className="border border-slate-300 px-1 py-2.5 dark:border-[#444] min-w-[38px]">
+                                    D{startDay + index}
+                                  </th>
+                                );
+                              })}
                               <th className="border border-slate-300 px-3 py-2.5 font-bold text-right dark:border-[#444] min-w-[70px]">Total</th>
                             </tr>
                           </thead>
@@ -2078,11 +2083,14 @@ export default function OwnerDashboard() {
                                       <th className="border border-slate-300 px-2 py-2 dark:border-[#444]">S No</th>
                                       <th className="border border-slate-300 px-3 py-2 text-left dark:border-[#444]">Customer Name</th>
                                       <th className="border border-slate-300 px-2 py-2 dark:border-[#444]">Shift</th>
-                                      {Array.from({ length: effectiveDayCount }, (_, d) => (
-                                        <th key={`hist-day-${entry.id}-${d}`} className="border border-slate-300 px-1 py-2 dark:border-[#444]">
-                                          D{d + 1}
-                                        </th>
-                                      ))}
+                                      {Array.from({ length: effectiveDayCount }, (_, d) => {
+                                        const startDay = activeEntry.startDay === 16 ? 16 : 1;
+                                        return (
+                                          <th key={`hist-day-${entry.id}-${d}`} className="border border-slate-300 px-1 py-2 dark:border-[#444]">
+                                            D{startDay + d}
+                                          </th>
+                                        );
+                                      })}
                                       <th className="border border-slate-300 px-2 py-2 font-bold text-right dark:border-[#444]">Total</th>
                                     </tr>
                                   </thead>
