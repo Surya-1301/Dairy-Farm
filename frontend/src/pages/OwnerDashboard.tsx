@@ -702,6 +702,9 @@ export default function OwnerDashboard() {
       await deleteUserByEmail(email);
       setDeleteConfirm(null);
       setDeleteInfo("");
+      if (selectedUserEmail === email) {
+        setSelectedUserEmail(null);
+      }
       await loadDashboardData();
     } catch (error) {
       setDeleteInfo(error instanceof Error ? error.message : "Unknown error");
@@ -1554,9 +1557,9 @@ export default function OwnerDashboard() {
                         <table className="min-w-[900px] w-full border-collapse text-center text-xs">
                           <thead className="bg-slate-100 font-bold text-slate-800 dark:bg-[#262626] dark:text-slate-200 border-b border-slate-200 dark:border-[#333]">
                             <tr>
-                              <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-12">S No</th>
-                              <th className="border border-slate-300 px-3 py-2.5 text-left dark:border-[#444] min-w-[160px]">Customer Name</th>
-                              <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-14">Shift</th>
+                              <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-px whitespace-nowrap">S No</th>
+                              <th className="border border-slate-300 px-3 py-2.5 text-left dark:border-[#444] w-px whitespace-nowrap">Customer Name</th>
+                              <th className="border border-slate-300 px-2 py-2.5 dark:border-[#444] w-px whitespace-nowrap">Shift</th>
                               {Array.from({ length: activeSheet.dayCount }, (_, index) => {
                                 const startDay = activeSheet.startDay === 16 ? 16 : 1;
                                 return (
@@ -1565,7 +1568,7 @@ export default function OwnerDashboard() {
                                   </th>
                                 );
                               })}
-                              <th className="border border-slate-300 px-3 py-2.5 font-bold text-right dark:border-[#444] min-w-[70px]">Total</th>
+                              <th className="border border-slate-300 px-3 py-2.5 font-bold text-right dark:border-[#444] w-px whitespace-nowrap">Total</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1583,16 +1586,16 @@ export default function OwnerDashboard() {
                                 return (
                                   <tr key={`${selectedUser.email}-sheet-${row.serialNumber}-${rowIndex}`} className="bg-white hover:bg-slate-50 dark:bg-[#1c1c1c] dark:hover:bg-[#222] dark:text-slate-200">
                                     {nameSpan > 0 && (
-                                      <td rowSpan={nameSpan} className="border border-slate-200 px-1 py-1 font-semibold align-middle dark:border-[#333]" style={{ verticalAlign: "middle" }}>
+                                      <td rowSpan={nameSpan} className="border border-slate-200 px-2 py-1 font-semibold align-middle w-px whitespace-nowrap dark:border-[#333]" style={{ verticalAlign: "middle" }}>
                                         {displaySerials[rowIndex]}
                                       </td>
                                     )}
                                     {nameSpan > 0 && (
-                                      <td rowSpan={nameSpan} className="border border-slate-200 px-2.5 py-1 text-left font-bold align-middle dark:border-[#333]" style={{ verticalAlign: "middle" }}>
+                                      <td rowSpan={nameSpan} className="border border-slate-200 px-3 py-1 text-left font-bold align-middle w-px whitespace-nowrap dark:border-[#333]" style={{ verticalAlign: "middle" }}>
                                         {row.customerName || `Customer ${displaySerials[rowIndex] || row.serialNumber}`}
                                       </td>
                                     )}
-                                    <td className="border border-slate-200 px-1 py-1 dark:border-[#333]">
+                                    <td className="border border-slate-200 px-2 py-1 w-px whitespace-nowrap dark:border-[#333]">
                                       <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                         row.shift === "M"
                                           ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
@@ -1644,7 +1647,7 @@ export default function OwnerDashboard() {
                                       </td>
                                     ))}
                                     {nameSpan > 0 && (
-                                      <td rowSpan={nameSpan} className="border border-slate-200 px-2.5 py-1 text-right font-mono font-bold text-slate-900 dark:text-white dark:border-[#333]">
+                                      <td rowSpan={nameSpan} className="border border-slate-200 px-3 py-1 text-right font-mono font-bold w-px whitespace-nowrap text-slate-900 dark:text-white dark:border-[#333]">
                                         {displayTotal}
                                       </td>
                                     )}
@@ -2080,9 +2083,9 @@ export default function OwnerDashboard() {
                                 <table className="w-full min-w-[850px] border-collapse text-center text-xs">
                                   <thead className="bg-slate-100 font-bold text-slate-800 dark:bg-[#262626] dark:text-slate-200">
                                     <tr>
-                                      <th className="border border-slate-300 px-2 py-2 dark:border-[#444]">S No</th>
-                                      <th className="border border-slate-300 px-3 py-2 text-left dark:border-[#444]">Customer Name</th>
-                                      <th className="border border-slate-300 px-2 py-2 dark:border-[#444]">Shift</th>
+                                      <th className="border border-slate-300 px-2 py-2 w-px whitespace-nowrap dark:border-[#444]">S No</th>
+                                      <th className="border border-slate-300 px-3 py-2 text-left w-px whitespace-nowrap dark:border-[#444]">Customer Name</th>
+                                      <th className="border border-slate-300 px-2 py-2 w-px whitespace-nowrap dark:border-[#444]">Shift</th>
                                       {Array.from({ length: effectiveDayCount }, (_, d) => {
                                         const startDay = activeEntry.startDay === 16 ? 16 : 1;
                                         return (
@@ -2091,7 +2094,7 @@ export default function OwnerDashboard() {
                                           </th>
                                         );
                                       })}
-                                      <th className="border border-slate-300 px-2 py-2 font-bold text-right dark:border-[#444]">Total</th>
+                                      <th className="border border-slate-300 px-3 py-2 font-bold text-right w-px whitespace-nowrap dark:border-[#444]">Total</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -2107,16 +2110,16 @@ export default function OwnerDashboard() {
                                         return (
                                           <tr key={`${entry.id}-${row.serialNumber}-${rIdx}`} className="bg-white dark:bg-[#1c1c1c] dark:text-slate-200">
                                             {nameSpan > 0 && (
-                                              <td rowSpan={nameSpan} className="border border-slate-200 px-1 py-1 font-semibold align-middle dark:border-[#333]">
+                                              <td rowSpan={nameSpan} className="border border-slate-200 px-2 py-1 font-semibold align-middle w-px whitespace-nowrap dark:border-[#333]">
                                                 {displaySerials[rIdx]}
                                               </td>
                                             )}
                                             {nameSpan > 0 && (
-                                              <td rowSpan={nameSpan} className="border border-slate-200 px-2 py-1 text-left font-bold align-middle dark:border-[#333]">
+                                              <td rowSpan={nameSpan} className="border border-slate-200 px-3 py-1 text-left font-bold align-middle w-px whitespace-nowrap dark:border-[#333]">
                                                 {row.customerName}
                                               </td>
                                             )}
-                                            <td className="border border-slate-200 px-1 py-1 dark:border-[#333]">{row.shift || "-"}</td>
+                                            <td className="border border-slate-200 px-2 py-1 w-px whitespace-nowrap dark:border-[#333]">{row.shift || "-"}</td>
                                             {row.days.slice(0, effectiveDayCount).map((val, dIdx) => (
                                               <td key={`${entry.id}-${row.serialNumber}-${dIdx}`} className={`border border-slate-200 font-mono dark:border-[#333] ${isEditing ? "p-0.5 bg-blue-50/20 dark:bg-blue-950/20" : "px-1 py-1"}`}>
                                                 {isEditing ? (
@@ -2158,7 +2161,7 @@ export default function OwnerDashboard() {
                                               </td>
                                             ))}
                                             {nameSpan > 0 && (
-                                              <td rowSpan={nameSpan} className="border border-slate-200 px-2 py-1 text-right font-mono font-bold dark:border-[#333]">
+                                              <td rowSpan={nameSpan} className="border border-slate-200 px-3 py-1 text-right font-mono font-bold w-px whitespace-nowrap dark:border-[#333]">
                                                 {displayTotal}
                                               </td>
                                             )}
@@ -2228,7 +2231,7 @@ export default function OwnerDashboard() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 pt-2 border-t border-slate-100 dark:border-[#333]">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-[#333]">
                         <button
                           type="button"
                           onClick={async () => {
@@ -2251,7 +2254,7 @@ export default function OwnerDashboard() {
                             }
                           }}
                           disabled={profileSaving}
-                          className="flex min-h-[38px] items-center justify-center rounded-xl bg-brand-600 px-2 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-700 active:scale-95 disabled:opacity-50 transition cursor-pointer text-center"
+                          className="flex flex-1 sm:flex-none min-h-[38px] items-center justify-center rounded-xl bg-brand-600 px-3 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-brand-700 active:scale-95 disabled:opacity-50 transition cursor-pointer text-center whitespace-nowrap"
                         >
                           {profileSaving ? (
                             "Saving..."
@@ -2287,7 +2290,7 @@ export default function OwnerDashboard() {
                             }
                           }}
                           disabled={pwResetLoading}
-                          className="flex min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-2 sm:px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200 cursor-pointer text-center"
+                          className="flex flex-1 sm:flex-none min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200 cursor-pointer text-center whitespace-nowrap"
                         >
                           {pwResetLoading ? (
                             "Sending Link..."
@@ -2298,6 +2301,19 @@ export default function OwnerDashboard() {
                               <span className="sm:hidden">Reset Password</span>
                             </>
                           )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (selectedUser) {
+                              setDeleteConfirm(selectedUser.email);
+                            }
+                          }}
+                          className="flex flex-1 sm:flex-none min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 sm:px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition dark:border-rose-700/50 dark:bg-rose-950/30 dark:text-rose-200 cursor-pointer text-center whitespace-nowrap"
+                        >
+                          <span className="hidden sm:inline">Delete Account Permanently</span>
+                          <span className="sm:hidden">Delete Account</span>
                         </button>
                       </div>
 

@@ -315,16 +315,27 @@ export async function saveSheetToHistoryByEmail(email: string, sheet: SheetState
 }
 
 export async function deleteUserDataByEmail(email: string): Promise<void> {
+  const normalizedEmail = normalizeEmail(email);
+
+  if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+    const layoutPrefix = `dairy-farm-sheet-layout:${normalizedEmail}:`;
+    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(layoutPrefix)) {
+        window.localStorage.removeItem(key);
+      }
+    }
+  }
+
   if (!db) {
     return;
   }
 
-  const normalizedEmail = normalizeEmail(email);
-
   await Promise.all([
     deleteDoc(doc(db, CUSTOMER_LISTS_COLLECTION, normalizedEmail)),
     deleteDoc(doc(db, SHEET_STATES_COLLECTION, normalizedEmail)),
-    deleteDoc(doc(db, SHEET_HISTORIES_COLLECTION, normalizedEmail))
+    deleteDoc(doc(db, SHEET_HISTORIES_COLLECTION, normalizedEmail)),
+    deleteDoc(doc(db, PASSWORD_RESETS_COLLECTION, normalizedEmail)).catch(() => {})
   ]);
 }
 
@@ -347,26 +358,32 @@ export async function getAllSheets(): Promise<Array<{ email: string; sheet: Shee
   });
 }
 
-const PASSWORD_RESETS_COLLECTION = "passwordResets";
+const GRIEVANCES_COLLECTION = "grievances";
 
-export async function savePasswordResetOtp(email: string, otp: string, validityMs: number): Promise<void> {
-  if (!db) return;
-  await setDoc(doc(db, PASSWORD_RESETS_COLLECTION, normalizeEmail(email)), {
-    otp,
-    expiresAt: new Date(Date.now() + validityMs).toISOString()
+export async function logGrievanceSubmission(args: {
+  category: string;
+  name: string;
+  email: string;
+  details: string;
+  acknowledgementDays: number;
+  resolutionDays: number;
+}): Promise<string | null> {
+  if (!db) return null;
+  const now = Date.now();
+  const id = `grv_${now}_${Math.random().toString(36).slice(2, 8)}`;
+  await setDoc(doc(db, GRIEVANCES_COLLECTION, id), {
+    id,
+    category: args.category,
+    name: args.name.trim(),
+    email: normalizeEmail(args.email),
+    details: args.details.trim(),
+    status: "submitted",
+    consentAcceptedAt: new Date(now).toISOString(),
+    createdAt: new Date(now).toISOString(),
+    acknowledgementDueAt: new Date(now + args.acknowledgementDays * 86_400_000).toISOString(),
+    resolutionDueAt: new Date(now + args.resolutionDays * 86_400_000).toISOString()
   });
+  return id;
 }
 
-export async function verifyPasswordResetOtp(email: string, otp: string): Promise<boolean> {
-  if (!db) return false;
-  const snapshot = await getDoc(doc(db, PASSWORD_RESETS_COLLECTION, normalizeEmail(email)));
-  if (!snapshot.exists()) return false;
-  const data = snapshot.data() as { otp: string; expiresAt: string };
-  if (new Date(data.expiresAt) < new Date()) return false;
-  return data.otp === otp;
-}
-
-export async function clearPasswordResetOtp(email: string): Promise<void> {
-  if (!db) return;
-  await deleteDoc(doc(db, PASSWORD_RESETS_COLLECTION, normalizeEmail(email)));
-}
+const PASSWORD_RESETS_COLLECTION = "passwordResets";

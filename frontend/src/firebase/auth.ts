@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   linkWithCredential,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithCredential,
   signInWithCustomToken,
   signInWithEmailAndPassword as firebaseSignInWithEmailAndPassword,
@@ -21,6 +22,7 @@ import { Capacitor } from "@capacitor/core";
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc } from "firebase/firestore";
 import { auth, db } from "./config";
 import { deleteUserDataByEmail } from "./data";
+import { EFFECTIVE_DATE } from "../utils/legal";
 
 const OWNER_EMAIL = (import.meta.env.VITE_OWNER_EMAIL as string ?? "").trim().toLowerCase();
 const AUTH_CHANGE_EVENT = "dairy-farm-auth-changed";
@@ -40,6 +42,8 @@ export type UserProfile = {
   name: string;
   farmName: string;
   avatarUrl?: string;
+  consentAcceptedAt?: string;
+  consentPolicyVersion?: string;
   updatedAt: string;
 };
 
@@ -281,7 +285,7 @@ async function removeUserProfileFromCloud(email: string) {
 function buildProfileForEmail(
   email: string,
   role: "owner" | "user",
-  overrides: Partial<Pick<UserProfile, "name" | "phone" | "farmName" | "avatarUrl">> = {}
+  overrides: Partial<Pick<UserProfile, "name" | "phone" | "farmName" | "avatarUrl" | "consentAcceptedAt" | "consentPolicyVersion">> = {}
 ): Omit<UserProfile, "updatedAt"> {
   const normalizedEmail = normalizeEmail(email);
 
@@ -293,7 +297,9 @@ function buildProfileForEmail(
       overrides.name?.trim() ||
       (role === "owner" ? "Owner" : normalizedEmail.split("@")[0] || "User"),
     farmName: overrides.farmName?.trim() || (role === "owner" ? "Raipur Dairy Farm" : ""),
-    avatarUrl: overrides.avatarUrl ?? ""
+    avatarUrl: overrides.avatarUrl ?? "",
+    ...(overrides.consentAcceptedAt ? { consentAcceptedAt: overrides.consentAcceptedAt } : {}),
+    ...(overrides.consentPolicyVersion ? { consentPolicyVersion: overrides.consentPolicyVersion } : {})
   };
 }
 
@@ -537,7 +543,12 @@ export async function signUpWithEmailPassword(email: string, password: string, n
     const credential = await createUserWithEmailAndPassword(firebaseAuth, normalizedEmail, trimmedPassword);
     const role = getRoleForEmail(normalizedEmail);
     const profile = upsertUserProfile(
-      buildProfileForEmail(normalizedEmail, role, { name: trimmedName || undefined, phone: phone || undefined })
+      buildProfileForEmail(normalizedEmail, role, {
+        name: trimmedName || undefined,
+        phone: phone || undefined,
+        consentAcceptedAt: new Date().toISOString(),
+        consentPolicyVersion: EFFECTIVE_DATE
+      })
     );
     await saveUserProfileToCloud(profile);
     syncFirebaseUser(credential.user);
@@ -829,7 +840,9 @@ export async function completeGoogleSignup(args: {
       buildProfileForEmail(normalizedEmail, role, {
         name: trimmedName || undefined,
         phone: trimmedPhone,
-        avatarUrl: args.avatarUrl
+        avatarUrl: args.avatarUrl,
+        consentAcceptedAt: new Date().toISOString(),
+        consentPolicyVersion: EFFECTIVE_DATE
       })
     );
     await saveUserProfileToCloud(profile);
@@ -841,7 +854,7 @@ export async function completeGoogleSignup(args: {
 
 const RESET_SERVER_URL = (import.meta.env.VITE_RESET_SERVER_URL as string) || "";
 
-async function fetchPasswordResetOobCode(email: string): Promise<string> {
+async function fetchPasswordResetOobCode(email: string, idToken: string): Promise<string> {
   if (!RESET_SERVER_URL) {
     throw new Error(
       "Reset link server is not configured. Add VITE_RESET_SERVER_URL to your .env file."
@@ -850,7 +863,10 @@ async function fetchPasswordResetOobCode(email: string): Promise<string> {
 
   const response = await fetch(`${RESET_SERVER_URL.replace(/\/$/, "")}/generatePasswordResetLink`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`
+    },
     body: JSON.stringify({ email })
   });
 
@@ -868,15 +884,22 @@ async function fetchPasswordResetOobCode(email: string): Promise<string> {
 }
 
 export async function requestPasswordReset(email: string): Promise<"firebase"> {
+  const firebaseAuth = requireFirebaseAuth();
   const normalizedEmail = normalizeEmail(email);
   if (!normalizedEmail) throw new Error("Enter an email address.");
 
   try {
-  
-    const oobCode = await fetchPasswordResetOobCode(normalizedEmail);
-    const resetUrl = `${window.location.origin}/reset-password?oobCode=${encodeURIComponent(oobCode)}`;
-    const { sendPasswordResetLinkEmail } = await import("../utils/emailOtp");
-    await sendPasswordResetLinkEmail(normalizedEmail, normalizedEmail, resetUrl);
+    const currentUser = firebaseAuth.currentUser;
+    if (currentUser && RESET_SERVER_URL) {
+      const idToken = await currentUser.getIdToken();
+      const oobCode = await fetchPasswordResetOobCode(normalizedEmail, idToken);
+      const resetUrl = `${window.location.origin}/reset-password?oobCode=${encodeURIComponent(oobCode)}`;
+      const { sendPasswordResetLinkEmail } = await import("../utils/emailOtp");
+      await sendPasswordResetLinkEmail(normalizedEmail, normalizedEmail, resetUrl);
+      return "firebase";
+    }
+
+    await sendPasswordResetEmail(firebaseAuth, normalizedEmail);
     return "firebase";
   } catch (error) {
     if (isConfigurationError(error)) throw toFriendlyAuthError(error);
@@ -939,6 +962,11 @@ export async function deleteCurrentAccount(): Promise<void> {
     throw new Error("Owner account cannot be deleted from here.");
   }
 
+  const lastSignInMs = currentUser.metadata?.lastSignInTime ? Date.parse(currentUser.metadata.lastSignInTime) : NaN;
+  if (Number.isFinite(lastSignInMs) && Date.now() - lastSignInMs > 4.5 * 60 * 1000) {
+    throw new Error("Please sign in again before deleting your account.");
+  }
+
   await Promise.all([
     removeUserProfileFromCloud(normalizedEmail),
     deleteUserDataByEmail(normalizedEmail)
@@ -971,9 +999,21 @@ export async function deleteUserByEmail(email: string): Promise<void> {
   try {
     await removeUserProfileFromCloud(normalizedEmail);
     await deleteUserDataByEmail(normalizedEmail);
+
+    const currentUser = auth?.currentUser;
+    if (currentUser && RESET_SERVER_URL) {
+      const idToken = await currentUser.getIdToken();
+      await fetch(`${RESET_SERVER_URL.replace(/\/$/, "")}/deleteUserAccount`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ email: normalizedEmail })
+      });
+    }
   } catch (error) {
     console.error("Error cleaning up user data:", error);
-    // Continue anyway - the account is deleted from Firebase Auth
   }
   
   // Emit auth change event to notify listeners

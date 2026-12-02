@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { AuthCredential } from "firebase/auth";
 import {
   completeGoogleSignup,
@@ -38,6 +38,7 @@ function Login() {
   const [errorMessage, setErrorMessage] = useState("");
   const [googleCredential, setGoogleCredential] = useState<AuthCredential | null>(null);
   const [googleAvatarUrl, setGoogleAvatarUrl] = useState("");
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const googleSignInAttempted = useRef(false);
 
   const goToDashboard = () => {
@@ -85,6 +86,9 @@ function Login() {
       if (mode === "signup") {
         if (!otpSent) {
           if (password !== confirmPassword) throw new Error("Passwords do not match.");
+          if (!acceptedPolicy) {
+            throw new Error("Please confirm you are 18+ and agree to the Privacy Policy and Terms of Service.");
+          }
           const code = generateOtp();
           await sendEmailOtp(email.trim(), name.trim(), code);
           setPendingOtp(code);
@@ -111,6 +115,9 @@ function Login() {
           throw new Error("Your Google sign-in session expired. Please click Continue with Google again.");
         }
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
+        if (!acceptedPolicy) {
+          throw new Error("Please confirm you are 18+ and agree to the Privacy Policy and Terms of Service.");
+        }
         await completeGoogleSignup({
           credential: googleCredential,
           email: email.trim(),
@@ -199,6 +206,7 @@ function Login() {
     setInfoMessage("");
     setPassword("");
     setConfirmPassword("");
+    setAcceptedPolicy(false);
     setGoogleCredential(null);
     setGoogleAvatarUrl("");
     if (nextMode === "signin") {
@@ -346,6 +354,27 @@ function Login() {
             />
           </label>
         ) : null}
+        {(mode === "signup" || mode === "google-signup") && !otpSent ? (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-600 dark:border-[#333] dark:bg-[#1c1c1c] dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={acceptedPolicy}
+              onChange={(event) => setAcceptedPolicy(event.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-brand-600 focus:ring-2 focus:ring-brand-500"
+            />
+            <span>
+              I confirm I am at least 18 years old and give my free, informed consent to process my account and dairy business data as described in the{" "}
+              <Link to="/privacy" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                Privacy Policy
+              </Link>{" "}
+              and{" "}
+              <Link to="/terms" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                Terms of Service
+              </Link>{" "}
+              (DPDP Act, 2023).
+            </span>
+          </label>
+        ) : null}
         <button
           type="submit"
           disabled={loading}
@@ -426,6 +455,17 @@ function Login() {
             </button>
           </p>
         ) : null}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-200/70 pt-3 text-xs text-slate-500 dark:border-[#333] dark:text-slate-400">
+          <Link to="/privacy" className="hover:text-brand-600 hover:underline dark:hover:text-brand-400">
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className="hover:text-brand-600 hover:underline dark:hover:text-brand-400">
+            Terms of Service
+          </Link>
+          <Link to="/report" className="hover:text-brand-600 hover:underline dark:hover:text-brand-400">
+            Report Abuse / Grievance
+          </Link>
+        </div>
       </form>
     </div>
   );

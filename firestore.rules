@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function callerEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner() {
+      return isSignedIn() && callerEmail() == "dairyfarrmm@gmail.com";
+    }
+
+    function isSelf(emailDocId) {
+      return isSignedIn() && callerEmail() == emailDocId.lower();
+    }
+
+    match /userProfiles/{email} {
+      allow read, write: if isOwner() || isSelf(email);
+    }
+
+    match /customerLists/{email} {
+      allow read, write: if isOwner() || isSelf(email);
+    }
+
+    match /sheetStates/{email} {
+      allow read, write: if isOwner() || isSelf(email);
+    }
+
+    match /sheetHistories/{email} {
+      allow read, write: if isOwner() || isSelf(email);
+    }
+
+    match /grievances/{grievanceId} {
+      allow create: if request.resource.data.keys().hasAll([
+          "id",
+          "category",
+          "name",
+          "email",
+          "details",
+          "status",
+          "createdAt"
+        ])
+        && request.resource.data.status == "submitted"
+        && request.resource.data.details is string
+        && request.resource.data.details.size() > 0
+        && request.resource.data.details.size() <= 5000;
+      allow read, update, delete: if isOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

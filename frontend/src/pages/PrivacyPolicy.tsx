@@ -30,7 +30,7 @@ function PrivacyPolicy() {
         <ul className="list-disc space-y-1 pl-5">
           <li><strong>Account data:</strong> name, email, phone, farm name, profile photo (optional).</li>
           <li><strong>Business data you enter:</strong> customer names, phone numbers, milk quantities, rates, sheets and history.</li>
-          <li><strong>Technical data:</strong> sign-in identifiers, auth tokens and diagnostics for security.</li>
+          <li><strong>Technical data:</strong> sign-in identifiers, auth tokens, and basic app usage diagnostics (via Firebase Analytics when enabled) for security and reliability.</li>
         </ul>
         <p>No biometric data, precise location, or data beyond what the app needs.</p>
       </Section>
@@ -68,7 +68,9 @@ function PrivacyPolicy() {
       <Section heading="6. Retention (Sec. 8(7))">
         <p>
           Kept while your account is active and for a reasonable period after for legal needs.
-          Profile → Delete Account permanently erases your profile, customers, sheets and history.
+          Profile → Delete Account permanently erases your profile, customers, sheets, history,
+          and local session data. If you uploaded a profile photo to Cloudinary, email{" "}
+          {GRIEVANCE_EMAIL} if you also need the hosted image URL purged immediately.
         </p>
       </Section>
 

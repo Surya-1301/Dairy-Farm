@@ -3,6 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import LegalShell from "../components/LegalShell";
 import { getActiveUser, getCurrentUserProfile } from "../firebase/auth";
+import { logGrievanceSubmission } from "../firebase/data";
 import {
   APP_NAME,
   GRIEVANCE_ACKNOWLEDGEMENT_DAYS,
@@ -64,6 +65,20 @@ function ReportAbuse() {
       setStatus({ kind: "error", text: "Please tick the consent checkbox so we can process your grievance." });
       return;
     }
+    let ticketId: string | null = null;
+    try {
+      ticketId = await logGrievanceSubmission({
+        category,
+        name,
+        email,
+        details,
+        acknowledgementDays: GRIEVANCE_ACKNOWLEDGEMENT_DAYS,
+        resolutionDays: GRIEVANCE_RESOLUTION_DAYS,
+      });
+    } catch (error) {
+      console.warn("Could not log grievance to Firestore:", error);
+    }
+
     // Open Gmail (new tab) with the grievance prefilled — user presses Send.
     // Popup blockers can swallow window.open, so fall back to same-tab mailto.
     if (Capacitor.isNativePlatform()) {
@@ -74,7 +89,7 @@ function ReportAbuse() {
     }
     setStatus({
       kind: "success",
-      text: `Opening Gmail with your grievance prefilled — just press Send. We acknowledge within ${GRIEVANCE_ACKNOWLEDGEMENT_DAYS} days and resolve within ${GRIEVANCE_RESOLUTION_DAYS} days.`,
+      text: `${ticketId ? `Reference ${ticketId} recorded. ` : ""}Opening Gmail with your grievance prefilled — just press Send. We acknowledge within ${GRIEVANCE_ACKNOWLEDGEMENT_DAYS} days and resolve within ${GRIEVANCE_RESOLUTION_DAYS} days.`,
     });
   };
 

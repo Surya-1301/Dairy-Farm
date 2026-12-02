@@ -7,9 +7,12 @@ export const EFFECTIVE_DATE = "18 October 2026";
 export const GRIEVANCE_EMAIL = ((import.meta.env.VITE_OWNER_EMAIL as string) || "").trim() || "dairyfarrmm@gmail.com";
 
 // Grievance Officer details (Rule 9, DPDP Rules 2025 requires publishing these).
-// TODO(owner): replace placeholders with the officially designated officer.
+const OFFICER_NAME =
+  ((import.meta.env.VITE_GRIEVANCE_OFFICER_NAME as string) || "").trim() ||
+  "Grievance Desk, Raipur Dugdh Utpadan Association";
+
 export const GRIEVANCE_OFFICER = {
-  name: "Grievance Officer, Raipur Dugdh Utpadan Association",
+  name: OFFICER_NAME,
   designation: "Data Protection & Grievance Officer",
   email: GRIEVANCE_EMAIL,
 };
