@@ -1,3 +1,4 @@
+import { getSheetDayRange, getDisplayedDays } from "../utils/sheetDays";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import jsPDF from "jspdf";
@@ -26,18 +27,6 @@ function buildDisplaySerialMap(rows: { customerName: string; serialNumber: numbe
     nextSerial += 1;
     return String(nextSerial - 1);
   });
-}
-
-function getEffectiveDayCount(entry: { dayCount: number; rows: { days: number[] }[] }): number {
-  let max = 0;
-  entry.rows.forEach((row) => {
-    row.days.forEach((value, idx) => {
-      if (value !== 0 && idx + 1 > max) {
-        max = idx + 1;
-      }
-    });
-  });
-  return max > 0 ? max : entry.dayCount;
 }
 
 function getCustomerCount(rows: { customerName: string; serialNumber: number }[]): number {
@@ -73,8 +62,8 @@ function buildNameCellSpans(groupStartIndices: number[]): number[] {
   return groupStartIndices.map((start, index) => (start === index ? groupSizes[start] : 0));
 }
 
-function buildCombinedTotals(rows: { days: number[] }[], groupStartIndices: number[]): number[] {
-  const totals = rows.map((row) => row.days.reduce((sum, value) => sum + value, 0));
+function buildCombinedTotals(rows: { days: number[] }[], groupStartIndices: number[], dayCount: number): number[] {
+  const totals = rows.map((row) => getDisplayedDays(row.days, dayCount).reduce((sum, value) => sum + value, 0));
   const groupSums = new Array(rows.length).fill(0);
   groupStartIndices.forEach((start, index) => { groupSums[start] += totals[index]; });
   return groupStartIndices.map((start, index) => (start === index ? groupSums[start] : 0));
@@ -100,14 +89,13 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
     compress: true
   });
 
-  const effectiveDayCount = getEffectiveDayCount(entry);
+  const { startDay, dayCount: effectiveDayCount } = getSheetDayRange(entry);
   const displaySerialNumbers = buildDisplaySerialMap(entry.rows);
 
   const total = entry.rows.reduce(
     (entryTotal, row) =>
       entryTotal +
-      row.days
-        .slice(0, effectiveDayCount)
+      getDisplayedDays(row.days, effectiveDayCount)
         .reduce((rowTotal, value) => rowTotal + value, 0),
     0
   );
@@ -132,7 +120,6 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
     { align: "center" }
   );
 
-  const startDay = entry.startDay === 16 ? 16 : 1;
   const head = [[
     "S No",
     "Customer Name",
@@ -161,16 +148,14 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
       previousRow.customerName.trim().toLowerCase() ===
         row.customerName.trim().toLowerCase();
 
-    const rowTotal = row.days
-      .slice(0, effectiveDayCount)
+    const rowTotal = getDisplayedDays(row.days, effectiveDayCount)
       .reduce((sum, value) => sum + value, 0);
 
     // First row of a two-shift customer: merge S No, Name and Total.
     if (sameCustomerAsNext && !sameCustomerAsPrevious) {
       const combinedTotal =
         rowTotal +
-        nextRow.days
-          .slice(0, effectiveDayCount)
+        getDisplayedDays(nextRow.days, effectiveDayCount)
           .reduce((sum, value) => sum + value, 0);
 
       body.push([
@@ -183,7 +168,7 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
           rowSpan: 2
         },
         displayText(row.shift),
-        ...row.days.slice(0, effectiveDayCount).map(displayDayValue),
+        ...getDisplayedDays(row.days, effectiveDayCount).map(displayDayValue),
         {
           content: String(combinedTotal),
           rowSpan: 2
@@ -198,7 +183,7 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
     if (sameCustomerAsPrevious) {
       body.push([
         displayText(row.shift),
-        ...row.days.slice(0, effectiveDayCount).map(displayDayValue)
+        ...getDisplayedDays(row.days, effectiveDayCount).map(displayDayValue)
       ]);
 
       continue;
@@ -209,7 +194,7 @@ function buildSheetPdfBlob(entry: SheetHistoryEntry, sheetNumber: number): Blob 
       String(displaySerialNumbers[index] ?? row.serialNumber),
       displayText(row.customerName),
       displayText(row.shift),
-      ...row.days.slice(0, effectiveDayCount).map(displayDayValue),
+      ...getDisplayedDays(row.days, effectiveDayCount).map(displayDayValue),
       String(rowTotal)
     ]);
   }
@@ -303,14 +288,14 @@ async function shareSheetAsPdf(entry: SheetHistoryEntry, sheetNumber: number) {
 
 function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number) {
   void (async () => {
-    const effectiveDayCount = getEffectiveDayCount(entry);
+    const { startDay, dayCount: effectiveDayCount } = getSheetDayRange(entry);
     const displaySerialNumbers = buildDisplaySerialMap(entry.rows);
     const groupStartIndices = buildGroupStartIndices(entry.rows);
     const nameCellSpans = buildNameCellSpans(groupStartIndices);
-    const combinedTotals = buildCombinedTotals(entry.rows, groupStartIndices);
+    const combinedTotals = buildCombinedTotals(entry.rows, groupStartIndices, effectiveDayCount);
 
     const total = entry.rows.reduce(
-      (entryTotal, row) => entryTotal + row.days.reduce((rowTotal, value) => rowTotal + value, 0),
+      (entryTotal, row) => entryTotal + getDisplayedDays(row.days, effectiveDayCount).reduce((rowTotal, value) => rowTotal + value, 0),
       0
     );
 
@@ -343,7 +328,6 @@ function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number) {
     subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
     worksheet.getRow(2).height = 18;
 
-    const startDay = entry.startDay === 16 ? 16 : 1;
     const headerRowIndex = 4;
     const headerValues = [
       "S No",
@@ -363,7 +347,7 @@ function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number) {
     });
 
     entry.rows.forEach((row, index) => {
-      const rowTotal = row.days.reduce((sum, v) => sum + v, 0);
+      const rowTotal = getDisplayedDays(row.days, effectiveDayCount).reduce((sum, v) => sum + v, 0);
       const nameSpan = nameCellSpans[index];
       const displayTotal = nameSpan > 1 ? combinedTotals[index] : rowTotal;
       const rowIndex = headerRowIndex + 1 + index;
@@ -372,7 +356,7 @@ function downloadSheetAsExcel(entry: SheetHistoryEntry, sheetNumber: number) {
         nameSpan > 0 ? displaySerialNumbers[index] ?? String(row.serialNumber) : "",
         nameSpan > 0 ? displayText(row.customerName) : "",
         displayText(row.shift),
-        ...row.days.slice(0, effectiveDayCount).map(displayDayValue),
+        ...getDisplayedDays(row.days, effectiveDayCount).map(displayDayValue),
         nameSpan > 0 ? displayTotal : "",
       ];
 
@@ -541,12 +525,11 @@ function History() {
           </div>
         ) : (
           filteredHistory.map((entry, index) => {
-            const effectiveDayCount = getEffectiveDayCount(entry);
+            const { startDay, dayCount: effectiveDayCount } = getSheetDayRange(entry);
             const total = entry.rows.reduce(
               (entryTotal, row) =>
                 entryTotal +
-                row.days
-                  .slice(0, effectiveDayCount)
+                getDisplayedDays(row.days, effectiveDayCount)
                   .reduce((rowTotal, value) => rowTotal + value, 0),
               0
             );
@@ -827,7 +810,6 @@ function History() {
                             <th className="py-2.5 px-3 text-left border-r border-slate-200 dark:border-[#2e2e2e]">Customer Name</th>
                             <th className="py-2.5 px-2 w-14 border-r border-slate-200 dark:border-[#2e2e2e]">Shift</th>
                             {Array.from({ length: effectiveDayCount }, (_, dayIndex) => {
-                              const startDay = entry.startDay === 16 ? 16 : 1;
                               return (
                                 <th key={dayIndex} className="py-2.5 px-2 border-r border-slate-200 dark:border-[#2e2e2e]">
                                   Day {startDay + dayIndex}
@@ -842,10 +824,10 @@ function History() {
                             const displaySerialNumbers = buildDisplaySerialMap(entry.rows);
                             const groupStartIndices = buildGroupStartIndices(entry.rows);
                             const nameCellSpans = buildNameCellSpans(groupStartIndices);
-                            const combinedTotals = buildCombinedTotals(entry.rows, groupStartIndices);
+                            const combinedTotals = buildCombinedTotals(entry.rows, groupStartIndices, effectiveDayCount);
 
                             return entry.rows.map((row, rowIndex) => {
-                              const rowTotal = row.days.reduce((sum, value) => sum + value, 0);
+                              const rowTotal = getDisplayedDays(row.days, effectiveDayCount).reduce((sum, value) => sum + value, 0);
                               const nameSpan = nameCellSpans[rowIndex];
                               const displayTotal = nameSpan > 1 ? combinedTotals[rowIndex] : rowTotal;
                               const isMorning = row.shift.trim().toUpperCase() === "M";
@@ -882,7 +864,7 @@ function History() {
                                       <span className="text-slate-500">{row.shift.trim() || "-"}</span>
                                     )}
                                   </td>
-                                  {row.days.slice(0, effectiveDayCount).map((dayValue, dayIndex) => (
+                                  {getDisplayedDays(row.days, effectiveDayCount).map((dayValue, dayIndex) => (
                                     <td
                                       key={`${row.serialNumber}-${dayIndex}`}
                                       className="py-2 px-2 font-mono text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-[#2e2e2e]"
