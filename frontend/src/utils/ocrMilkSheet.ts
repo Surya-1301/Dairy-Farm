@@ -670,8 +670,9 @@ export async function scanMilkSheetPhoto(
       ? payload.dayNumber
       : undefined;
 
-  // Use the detected shift for matching only if user left filter as "All" or explicitly matches
-  const effectiveShift: OcrTargetShift = targetShift;
+  // Always match against the shift detected in the register header ("सुबह" -> M, "शाम" -> E),
+  // falling back to the user's selected shift if the header didn't specify one.
+  const effectiveShift: OcrTargetShift = detectedShift ?? targetShift;
   const { matched, unmatched } = matchExtractedEntriesToRows(
     entries,
     rows,
