@@ -5,6 +5,8 @@ const admin = require("firebase-admin");
 const OWNER_EMAIL = (process.env.OWNER_EMAIL || "dairyfarrmm@gmail.com").toLowerCase().trim();
 
 const DEFAULT_ALLOWED_ORIGINS = [
+  "http://localhost:3000",
+  "http://localhost:3001",
   "http://localhost:5173",
   "http://localhost:5174",
   "https://dairy-farm-qlw1.onrender.com",
@@ -239,59 +241,80 @@ app.post("/api/scan-milk-sheet", rateLimit, async (req, res) => {
 
   const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
   const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType : "image/jpeg";
-  const customerNames = Array.isArray(req.body?.customerNames)
-    ? req.body.customerNames.filter((n) => typeof n === "string").map((n) => n.trim()).filter(Boolean).slice(0, 200)
-    : [];
+  const mode = req.body?.mode === "header" || req.body?.mode === "table" ? req.body.mode : "full";
+  const side = req.body?.side === "left" || req.body?.side === "right" ? req.body.side : undefined;
 
   if (!imageBase64 || imageBase64.length < 100) {
     res.status(400).json({ error: "Valid imageBase64 is required." });
     return;
   }
 
-  const prompt = `You are reading a handwritten Hindi dairy milk purchase register ("दुग्ध खरीद रजिस्टर").
-This page has TWO side-by-side tables (left table and right table). Each table has columns:
-- क्रम सं० (serial number)
-- कोड सं० (code number)
-- सदस्य का नाम (customer name, written in Hindi)
-- मात्रा लीटर मे (quantity in liters) — IGNORE
-- FAT % — IGNORE
-- SNF % — IGNORE
-- मूल्य (price / amount in rupees) — EXTRACT THIS
+  let prompt;
+  let responseSchema;
 
-Read EVERY filled customer row in BOTH the left table AND the right table, top to bottom.
-For each row, copy the EXACT Hindi spelling in nameHindi, and provide a LITERAL English transliteration in nameEnglish.
-Do NOT guess or substitute different names (for example: "सुरेश" -> "Suresh", "सौरभ" -> "Saurabh", "सुदेश" -> "Sudesh", "सुनीतापाल" -> "Sunita Pal").
-
-Also read the top header:
-- दिनांक (date, e.g. "11/12/26") -> extract dayNumber as integer (e.g. 11)
-- समय (shift): "सुबह" -> "M", "शाम" or "सांय" -> "E"
-
-Do NOT merge duplicate customer rows — list every row separately (if a name appears twice with two different मूल्य values, output two entries).
-Ignore summary/total boxes at the bottom ("संघ से प्राप्त दूध", "समिति द्वारा भेजा गया दूध") and any scribbled vertical numbers between the two tables.
+  if (mode === "header") {
+    prompt = `You are reading ONLY the top header of a handwritten Hindi dairy register ("दुग्ध खरीद रजिस्टर").
+Extract:
+- date: exact handwritten date after "दिनांक" (e.g. "15/12/26")
+- dayNumber: day of month as integer (1-31, e.g. 15)
+- shiftText: exact handwritten Hindi word after "समय" (usually "सुबह" or "शाम")
+  * "सुबह" has स + ु (small curl below स) + ब + ह -> shift = "M"
+  * "शाम" or "सांय" has श/स + ा (vertical bar after letter) + म -> shift = "E"
 Return ONLY valid JSON matching the schema.`;
-
-  const responseSchema = {
-    type: "OBJECT",
-    properties: {
-      date: { type: "STRING" },
-      dayNumber: { type: "INTEGER" },
-      shift: { type: "STRING", enum: ["M", "E"] },
-      entries: {
-        type: "ARRAY",
-        items: {
-          type: "OBJECT",
-          properties: {
-            nameHindi: { type: "STRING" },
-            nameEnglish: { type: "STRING" },
-            mulya: { type: "NUMBER" },
-            side: { type: "STRING", enum: ["left", "right"] }
-          },
-          required: ["nameHindi", "nameEnglish", "mulya"]
-        }
+    responseSchema = {
+      type: "OBJECT",
+      properties: {
+        date: { type: "STRING" },
+        dayNumber: { type: "INTEGER" },
+        shiftText: { type: "STRING" },
+        shift: { type: "STRING", enum: ["M", "E"] }
       }
-    },
-    required: ["entries"]
-  };
+    };
+  } else {
+    const scope = side
+      ? `This image is a zoomed-in crop of the ${side.toUpperCase()} table ONLY`
+      : `This image has TWO side-by-side tables (left and right)`;
+
+    prompt = `You are reading a handwritten Hindi dairy milk purchase register ("दुग्ध खरीद रजिस्टर").
+${scope}.
+Columns in order from left to right:
+1. क्रम सं० (serial no) — IGNORE
+2. कोड सं० (code no) — IGNORE
+3. सदस्य का नाम (customer name in Hindi) — EXTRACT as nameHindi + literal English in nameEnglish
+4. मात्रा लीटर मे (quantity in liters, e.g. 5.6, 22.35) — EXTRACT as liters (for rate verification)
+5. FAT % — IGNORE
+6. SNF % — IGNORE
+7. मूल्य (price/amount in rupees, e.g. 234, 386, 1263) — EXTRACT as mulya
+
+CRITICAL ACCURACY RULES:
+- Read EVERY filled row top to bottom. Do NOT skip any row.
+- Do NOT merge duplicate customer rows — emit each row separately (e.g. if सुनीतापाल appears twice, output 2 entries).
+- For nameHindi, copy the EXACT Hindi spelling. For nameEnglish, transliterate literally ("सुरेश"->"Suresh", "सौरभ"->"Saurabh", "सुदेश"->"Sudesh", "सुनीतापाल"->"Sunita Pal").
+- For mulya (price), check CAREFULLY for 4-digit numbers where the leading "1" sits right next to the left cell line (e.g. "1263" NOT "263", "1153" NOT "153").
+- Distinguish handwritten digits carefully: "8" vs "2", "3" vs "8", "0" vs "6", "7" vs "1", "9" vs "4".
+- Cross-check internally: Indian milk rate (mulya / liters) is normally between ₹30 and ₹105 per liter. If your reading gives e.g. ₹12/L, re-examine the mulya cell for a missed leading digit!
+- Ignore any bottom summary boxes ("संघ से प्राप्त दूध", "समिति द्वारा भेजा गया दूध") and any scribbled vertical numbers along the margin.
+Return ONLY valid JSON matching the schema.`;
+    responseSchema = {
+      type: "OBJECT",
+      properties: {
+        entries: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              nameHindi: { type: "STRING" },
+              nameEnglish: { type: "STRING" },
+              liters: { type: "NUMBER" },
+              mulya: { type: "NUMBER" }
+            },
+            required: ["nameHindi", "nameEnglish", "mulya"]
+          }
+        }
+      },
+      required: ["entries"]
+    };
+  }
 
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
@@ -308,7 +331,7 @@ Return ONLY valid JSON matching the schema.`;
           }
         ],
         generationConfig: {
-          temperature: 0.1,
+          temperature: 0,
           responseMimeType: "application/json",
           responseSchema
         }

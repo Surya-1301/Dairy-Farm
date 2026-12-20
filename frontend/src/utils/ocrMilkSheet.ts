@@ -11,6 +11,7 @@ export type ExtractedRegisterEntry = {
   nameHindi: string;
   nameEnglish: string;
   mulya: number;
+  liters?: number;
   side?: "left" | "right";
 };
 
@@ -26,6 +27,8 @@ export type OcrMatchedItem = {
   rawLine: string;
   ocrName: string;
   ocrLatinName?: string;
+  needsReview?: boolean;
+  reviewReason?: string;
   selected: boolean;
 };
 
@@ -36,6 +39,8 @@ export type OcrUnmatchedLine = {
   ocrLatinName?: string;
   suggestedValue: number;
   parts: number[];
+  needsReview?: boolean;
+  reviewReason?: string;
   assignedRowSerialNumber: number | "";
 };
 
@@ -44,16 +49,17 @@ export type OcrScanResult = {
   detectedDate?: string;
   detectedDayNumber?: number;
   detectedShift?: "M" | "E";
+  entries: ExtractedRegisterEntry[];
   matched: OcrMatchedItem[];
   unmatched: OcrUnmatchedLine[];
-  engine: "gemini-server" | "gemini-client";
+  engine: "gemini-server";
 };
 
-const GEMINI_MODEL = "gemini-2.5-flash";
+export type ScanCropMode = "header" | "table" | "full";
 
-function getConfiguredGeminiApiKey(): string {
-  return (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim() ?? "";
-}
+// Sanity bounds for Indian cow/buffalo milk price per liter (₹/L)
+const MIN_REASONABLE_RATE_PER_LITER = 25;
+const MAX_REASONABLE_RATE_PER_LITER = 120;
 
 const DEVANAGARI_DIGITS: Record<string, string> = {
   "०": "0",
@@ -330,6 +336,20 @@ export function computeNameSimilarity(candidateName: string, customerName: strin
   return best;
 }
 
+function checkRateSanity(mulya: number, liters?: number): { needsReview: boolean; reviewReason?: string } {
+  if (typeof liters !== "number" || !Number.isFinite(liters) || liters <= 0.2) {
+    return { needsReview: false };
+  }
+  const rate = mulya / liters;
+  if (rate < MIN_REASONABLE_RATE_PER_LITER || rate > MAX_REASONABLE_RATE_PER_LITER) {
+    return {
+      needsReview: true,
+      reviewReason: `Check value (${mulya} ÷ ${liters}L = ₹${Math.round(rate)}/L)`
+    };
+  }
+  return { needsReview: false };
+}
+
 const MATCH_THRESHOLD = 0.85;
 const AUTO_SELECT_THRESHOLD = 0.88;
 
@@ -352,6 +372,8 @@ export function matchExtractedEntriesToRows(
     const amount = Number(entry.mulya);
     if (!Number.isFinite(amount) || amount <= 0) return;
     const rounded = Math.round(amount * 100) / 100;
+    const liters = typeof entry.liters === "number" && Number.isFinite(entry.liters) ? entry.liters : undefined;
+    const sanity = checkRateSanity(rounded, liters);
 
     let bestRow: SheetRow | null = null;
     let bestScore = 0;
@@ -359,10 +381,8 @@ export function matchExtractedEntriesToRows(
     const hindiTranslit = entry.nameHindi ? transliterateDevanagariToLatin(entry.nameHindi) : "";
 
     for (const row of candidateRows) {
-      // Score against both Hindi transliteration and Gemini's English transliteration
       const scoreFromHindi = hindiTranslit ? computeNameSimilarity(hindiTranslit, row.customerName) : 0;
       const scoreFromEnglish = entry.nameEnglish ? computeNameSimilarity(entry.nameEnglish, row.customerName) : 0;
-      // Prefer the stricter score when both exist so a guessed Gemini name cannot override a different Hindi name
       const score =
         hindiTranslit && entry.nameEnglish
           ? Math.min(Math.max(scoreFromHindi, scoreFromEnglish), (scoreFromHindi + scoreFromEnglish) / 2 + 0.1)
@@ -374,15 +394,11 @@ export function matchExtractedEntriesToRows(
     }
 
     const ocrName = (entry.nameHindi || entry.nameEnglish || "").trim();
-    const ocrLatinName = (
-      hindiTranslit || entry.nameEnglish || ""
-    ).trim();
+    const ocrLatinName = (hindiTranslit || entry.nameEnglish || "").trim();
     const rawLine = `${ocrName} → ${rounded}`;
 
     if (bestRow && bestScore >= MATCH_THRESHOLD) {
       const existing = matchedBySerial.get(bestRow.serialNumber);
-      // Only sum when the OCR Hindi name is the EXACT same person (e.g. सुनीतापाल + सुनीतापाल),
-      // never merge 1-letter-different names (e.g. सुरेश vs सुदेश, रमेश vs राजेश) into one cell.
       const isSamePerson =
         Boolean(existing) &&
         (normalizeName(existing!.ocrName) === normalizeName(ocrName) ||
@@ -392,14 +408,21 @@ export function matchExtractedEntriesToRows(
         existing.parts.push(rounded);
         existing.suggestedValue = Math.round((existing.suggestedValue + rounded) * 100) / 100;
         existing.rawLine = `${existing.ocrName} → ${existing.parts.join(" + ")} = ${existing.suggestedValue}`;
+        if (sanity.needsReview) {
+          existing.needsReview = true;
+          existing.reviewReason = sanity.reviewReason;
+        }
       } else if (existing) {
-        // Different person matched same row — put in unmatched so user can review manually
         const key = toPhoneticKey(ocrLatinName || ocrName) || `u-${index}`;
         const existingUnmatched = unmatchedByKey.get(key);
         if (existingUnmatched) {
           existingUnmatched.parts.push(rounded);
           existingUnmatched.suggestedValue = Math.round((existingUnmatched.suggestedValue + rounded) * 100) / 100;
           existingUnmatched.rawLine = `${existingUnmatched.ocrName} → ${existingUnmatched.parts.join(" + ")} = ${existingUnmatched.suggestedValue}`;
+          if (sanity.needsReview) {
+            existingUnmatched.needsReview = true;
+            existingUnmatched.reviewReason = sanity.reviewReason;
+          }
         } else {
           unmatchedByKey.set(key, {
             id: `u-${index}`,
@@ -408,6 +431,8 @@ export function matchExtractedEntriesToRows(
             ocrLatinName: ocrLatinName || undefined,
             suggestedValue: rounded,
             parts: [rounded],
+            needsReview: sanity.needsReview,
+            reviewReason: sanity.reviewReason,
             assignedRowSerialNumber: ""
           });
         }
@@ -424,16 +449,22 @@ export function matchExtractedEntriesToRows(
           rawLine,
           ocrName,
           ocrLatinName: ocrLatinName || undefined,
+          needsReview: sanity.needsReview,
+          reviewReason: sanity.reviewReason,
           selected: bestScore >= AUTO_SELECT_THRESHOLD
         });
       }
     } else {
-      const key = toPhoneticKey(entry.nameEnglish || entry.nameHindi || "") || `u-${index}`;
+      const key = toPhoneticKey(ocrLatinName || ocrName) || `u-${index}`;
       const existing = unmatchedByKey.get(key);
       if (existing) {
         existing.parts.push(rounded);
         existing.suggestedValue = Math.round((existing.suggestedValue + rounded) * 100) / 100;
         existing.rawLine = `${existing.ocrName} → ${existing.parts.join(" + ")} = ${existing.suggestedValue}`;
+        if (sanity.needsReview) {
+          existing.needsReview = true;
+          existing.reviewReason = sanity.reviewReason;
+        }
       } else {
         unmatchedByKey.set(key, {
           id: `u-${index}`,
@@ -442,6 +473,8 @@ export function matchExtractedEntriesToRows(
           ocrLatinName: ocrLatinName || undefined,
           suggestedValue: rounded,
           parts: [rounded],
+          needsReview: sanity.needsReview,
+          reviewReason: sanity.reviewReason,
           assignedRowSerialNumber: ""
         });
       }
@@ -454,163 +487,78 @@ export function matchExtractedEntriesToRows(
   };
 }
 
-function buildRegisterPrompt(): string {
-  return `You are reading a handwritten Hindi dairy milk purchase register ("दुग्ध खरीद रजिस्टर").
-This page has TWO side-by-side tables (left table and right table). Each table has columns:
-- क्रम सं० (serial number)
-- कोड सं० (code number)
-- सदस्य का नाम (customer name, written in Hindi)
-- मात्रा लीटर मे (quantity in liters) — IGNORE
-- FAT % — IGNORE
-- SNF % — IGNORE
-- मूल्य (price / amount in rupees) — EXTRACT THIS
-
-Read EVERY filled customer row in BOTH the left table AND the right table, top to bottom.
-For each row, copy the EXACT Hindi spelling in nameHindi, and provide a LITERAL English transliteration in nameEnglish.
-Do NOT guess or substitute different names (for example: "सुरेश" -> "Suresh", "सौरभ" -> "Saurabh", "सुदेश" -> "Sudesh", "सुनीतापाल" -> "Sunita Pal").
-
-Also read the top header:
-- दिनांक (date, e.g. "11/12/26") -> extract dayNumber as integer (e.g. 11)
-- समय (shift): "सुबह" -> "M", "शाम" or "सांय" -> "E"
-
-Do NOT merge duplicate customer rows — list every row separately (if a name appears twice with two different मूल्य values, output two entries).
-Ignore summary/total boxes at the bottom ("संघ से प्राप्त दूध", "समिति द्वारा भेजा गया दूध") and any scribbled vertical numbers between the two tables.
-Return ONLY valid JSON matching the schema.`;
-}
-
-const GEMINI_RESPONSE_SCHEMA = {
-  type: "OBJECT",
-  properties: {
-    date: { type: "STRING", description: "Date written after दिनांक, e.g. 11/12/26" },
-    dayNumber: { type: "INTEGER", description: "Day of month as integer (1-31)" },
-    shift: { type: "STRING", enum: ["M", "E"], description: "M for सुबह, E for शाम" },
-    entries: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: {
-          nameHindi: { type: "STRING", description: "Exact Hindi name from सदस्य का नाम column" },
-          nameEnglish: { type: "STRING", description: "Transliterated English name (matching known names if applicable)" },
-          mulya: { type: "NUMBER", description: "Numeric मूल्य (price/amount) from the मूल्य column" },
-          side: { type: "STRING", enum: ["left", "right"] }
-        },
-        required: ["nameHindi", "nameEnglish", "mulya"]
-      }
-    }
-  },
-  required: ["entries"]
-};
-
 type GeminiRegisterPayload = {
   date?: string;
   dayNumber?: number;
+  shiftText?: string;
   shift?: string;
   entries?: ExtractedRegisterEntry[];
 };
 
-async function fileToResizedBase64(file: File): Promise<{ base64: string; mimeType: string }> {
-  // Resize huge photos down to max 1800px wide for fast upload while preserving handwriting clarity
-  if (typeof document !== "undefined" && typeof createImageBitmap !== "undefined") {
-    try {
-      const bitmap = await createImageBitmap(file);
-      const maxDim = 1800;
-      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
-
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.drawImage(bitmap, 0, 0, width, height);
-        bitmap.close();
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-        return {
-          base64: dataUrl.split(",")[1] || "",
-          mimeType: "image/jpeg"
-        };
-      }
-      bitmap.close();
-    } catch {
-      // Fallback to raw file below
+function resolveDetectedShift(payload: GeminiRegisterPayload): "M" | "E" | undefined {
+  const rawShiftText = (payload.shiftText || "").normalize("NFC").trim().toLowerCase();
+  if (rawShiftText) {
+    if (
+      rawShiftText.includes("सुब") ||
+      rawShiftText.includes("सबे") ||
+      rawShiftText.includes("प्रा") ||
+      rawShiftText.includes("sub") ||
+      rawShiftText.includes("morn")
+    ) {
+      return "M";
+    }
+    if (
+      rawShiftText.includes("शाम") ||
+      rawShiftText.includes("सांय") ||
+      rawShiftText.includes("साय") ||
+      rawShiftText.includes("sham") ||
+      rawShiftText.includes("even")
+    ) {
+      return "E";
     }
   }
-
-  return await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || "");
-      resolve({
-        base64: result.split(",")[1] || "",
-        mimeType: file.type || "image/jpeg"
-      });
-    };
-    reader.onerror = () => reject(new Error("Could not read image file."));
-    reader.readAsDataURL(file);
-  });
+  return payload.shift === "M" ? "M" : payload.shift === "E" ? "E" : undefined;
 }
 
-async function callGeminiDirect(
-  apiKey: string,
-  base64: string,
-  mimeType: string
-): Promise<GeminiRegisterPayload> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+type CropRegion = { x: number; y: number; w: number; h: number };
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: buildRegisterPrompt() },
-            {
-              inline_data: {
-                mime_type: mimeType,
-                data: base64
-              }
-            }
-          ]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA
-      }
-    })
-  });
+function cropBitmapToBase64(
+  bitmap: ImageBitmap,
+  region: CropRegion,
+  maxDim: number
+): { base64: string; mimeType: string } {
+  const sx = Math.max(0, Math.round(bitmap.width * region.x));
+  const sy = Math.max(0, Math.round(bitmap.height * region.y));
+  const sw = Math.max(1, Math.min(bitmap.width - sx, Math.round(bitmap.width * region.w)));
+  const sh = Math.max(1, Math.min(bitmap.height - sy, Math.round(bitmap.height * region.h)));
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    let detail = errText.slice(0, 220);
-    try {
-      const parsed = JSON.parse(errText);
-      if (parsed?.error?.message) {
-        detail = parsed.error.message;
-      }
-    } catch {
-      // Keep raw snippet
-    }
-    throw new Error(`Gemini error (${response.status}): ${detail}`);
+  const scale = Math.min(1, maxDim / Math.max(sw, sh));
+  const dw = Math.max(1, Math.round(sw * scale));
+  const dh = Math.max(1, Math.round(sh * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = dw;
+  canvas.height = dh;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Could not initialize image canvas.");
   }
 
-  const data = await response.json();
-  const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawJson) {
-    throw new Error("Gemini returned an empty response for this image.");
-  }
-
-  return JSON.parse(rawJson) as GeminiRegisterPayload;
+  // Keep RGB color intact so blue pen ink stays clearly distinguishable from black printed grid lines
+  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, dw, dh);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+  return {
+    base64: dataUrl.split(",")[1] || "",
+    mimeType: "image/jpeg"
+  };
 }
 
 async function callResetServerScan(
   serverUrl: string,
   base64: string,
   mimeType: string,
-  customerNames: string[]
+  mode: ScanCropMode,
+  side?: "left" | "right"
 ): Promise<GeminiRegisterPayload> {
   const cleanUrl = serverUrl.replace(/\/+$/, "");
   const response = await fetch(`${cleanUrl}/api/scan-milk-sheet`, {
@@ -619,7 +567,8 @@ async function callResetServerScan(
     body: JSON.stringify({
       imageBase64: base64,
       mimeType,
-      customerNames
+      mode,
+      side
     })
   });
 
@@ -638,36 +587,55 @@ export async function scanMilkSheetPhoto(
   targetShift: OcrTargetShift,
   onProgress?: (update: OcrProgressUpdate) => void
 ): Promise<OcrScanResult> {
-  onProgress?.({ status: "Preparing register photo…", progress: 0.15 });
-  const { base64, mimeType } = await fileToResizedBase64(file);
+  onProgress?.({ status: "Splitting register into header, left & right tables…", progress: 0.12 });
 
-  const customerNames = rows.map((row) => row.customerName.trim()).filter(Boolean);
-  const directKey = getConfiguredGeminiApiKey();
   const serverUrl = (import.meta.env.VITE_RESET_SERVER_URL as string | undefined)?.trim();
-
-  let payload: GeminiRegisterPayload;
-  let engine: "gemini-server" | "gemini-client";
-
-  if (directKey) {
-    onProgress?.({ status: "Reading Hindi names & मूल्य with Gemini Vision…", progress: 0.45 });
-    payload = await callGeminiDirect(directKey, base64, mimeType);
-    engine = "gemini-client";
-  } else if (serverUrl) {
-    onProgress?.({ status: "Reading Hindi names & मूल्य via server…", progress: 0.45 });
-    payload = await callResetServerScan(serverUrl, base64, mimeType, customerNames);
-    engine = "gemini-server";
-  } else {
-    throw new Error("MISSING_GEMINI_API_KEY");
+  if (!serverUrl) {
+    throw new Error("MISSING_SCAN_SERVER_URL");
   }
 
-  onProgress?.({ status: "Matching customers to sheet…", progress: 0.85 });
+  const engine = "gemini-server" as const;
 
-  const entries = Array.isArray(payload.entries) ? payload.entries : [];
-  const detectedShift =
-    payload.shift === "M" ? "M" : payload.shift === "E" ? "E" : undefined;
+  let headerCrop: { base64: string; mimeType: string };
+  let leftCrop: { base64: string; mimeType: string };
+  let rightCrop: { base64: string; mimeType: string };
+
+  if (typeof document !== "undefined" && typeof createImageBitmap !== "undefined") {
+    const bitmap = await createImageBitmap(file);
+    try {
+      // Generous overlap so top/bottom/border rows are never clipped
+      headerCrop = cropBitmapToBase64(bitmap, { x: 0.35, y: 0.0, w: 0.65, h: 0.14 }, 1400);
+      leftCrop = cropBitmapToBase64(bitmap, { x: 0.0, y: 0.06, w: 0.53, h: 0.84 }, 2000);
+      rightCrop = cropBitmapToBase64(bitmap, { x: 0.47, y: 0.06, w: 0.53, h: 0.84 }, 2000);
+    } finally {
+      bitmap.close();
+    }
+  } else {
+    throw new Error("Browser image processing is unavailable.");
+  }
+
+  onProgress?.({ status: "Reading header, left & right tables via Render…", progress: 0.4 });
+
+  const [headerResult, leftResult, rightResult] = await Promise.all([
+    callResetServerScan(serverUrl, headerCrop.base64, headerCrop.mimeType, "header"),
+    callResetServerScan(serverUrl, leftCrop.base64, leftCrop.mimeType, "table", "left"),
+    callResetServerScan(serverUrl, rightCrop.base64, rightCrop.mimeType, "table", "right")
+  ]);
+
+  onProgress?.({ status: "Matching customers & verifying ₹/L rates…", progress: 0.88 });
+
+  const leftEntries: ExtractedRegisterEntry[] = (Array.isArray(leftResult.entries) ? leftResult.entries : []).map(
+    (entry) => ({ ...entry, side: "left" })
+  );
+  const rightEntries: ExtractedRegisterEntry[] = (Array.isArray(rightResult.entries) ? rightResult.entries : []).map(
+    (entry) => ({ ...entry, side: "right" })
+  );
+  const entries = [...leftEntries, ...rightEntries];
+
+  const detectedShift = resolveDetectedShift(headerResult);
   const detectedDayNumber =
-    typeof payload.dayNumber === "number" && payload.dayNumber >= 1 && payload.dayNumber <= 31
-      ? payload.dayNumber
+    typeof headerResult.dayNumber === "number" && headerResult.dayNumber >= 1 && headerResult.dayNumber <= 31
+      ? headerResult.dayNumber
       : undefined;
 
   // Always match against the shift detected in the register header ("सुबह" -> M, "शाम" -> E),
@@ -681,12 +649,16 @@ export async function scanMilkSheetPhoto(
   );
 
   const rawText = [
-    payload.date ? `दिनांक: ${payload.date}` : "",
-    detectedShift ? `समय: ${detectedShift === "M" ? "सुबह (M)" : "शाम (E)"}` : "",
-    ...entries.map(
-      (e) =>
-        `${e.side ? `[${e.side}] ` : ""}${e.nameHindi} (${e.nameEnglish}) — मूल्य: ${e.mulya}`
-    )
+    headerResult.date ? `दिनांक: ${headerResult.date}` : "",
+    headerResult.shiftText
+      ? `समय: ${headerResult.shiftText}${detectedShift ? ` (${detectedShift})` : ""}`
+      : detectedShift
+      ? `समय: ${detectedShift === "M" ? "सुबह (M)" : "शाम (E)"}`
+      : "",
+    ...entries.map((e) => {
+      const literPart = typeof e.liters === "number" && e.liters > 0 ? ` [${e.liters}L]` : "";
+      return `${e.side ? `[${e.side}] ` : ""}${e.nameHindi} (${e.nameEnglish})${literPart} — मूल्य: ${e.mulya}`;
+    })
   ]
     .filter(Boolean)
     .join("\n");
@@ -695,9 +667,10 @@ export async function scanMilkSheetPhoto(
 
   return {
     rawText,
-    detectedDate: payload.date,
+    detectedDate: headerResult.date,
     detectedDayNumber,
     detectedShift,
+    entries,
     matched,
     unmatched,
     engine

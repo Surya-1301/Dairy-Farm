@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SheetRow } from "../firebase/data";
 import {
+  matchExtractedEntriesToRows,
   scanMilkSheetPhoto,
+  type ExtractedRegisterEntry,
   type OcrMatchedItem,
   type OcrProgressUpdate,
   type OcrTargetShift,
@@ -49,6 +51,7 @@ function PhotoAutofillModal({
   const [detectedShift, setDetectedShift] = useState<"M" | "E" | undefined>(undefined);
   const [matched, setMatched] = useState<OcrMatchedItem[]>([]);
   const [unmatched, setUnmatched] = useState<OcrUnmatchedLine[]>([]);
+  const [lastEntries, setLastEntries] = useState<ExtractedRegisterEntry[]>([]);
   const [rawText, setRawText] = useState("");
   const [showRawText, setShowRawText] = useState(false);
 
@@ -85,6 +88,7 @@ function PhotoAutofillModal({
     setDetectedShift(undefined);
     setMatched([]);
     setUnmatched([]);
+    setLastEntries([]);
     setRawText("");
     setError("");
     setShowRawText(false);
@@ -129,16 +133,15 @@ function PhotoAutofillModal({
 
       setDetectedDate(result.detectedDate);
       setDetectedShift(result.detectedShift);
+      setLastEntries(result.entries);
       setMatched(result.matched);
       setUnmatched(result.unmatched);
       setRawText(result.rawText);
       setHasScanned(true);
     } catch (scanError) {
       const msg = scanError instanceof Error ? scanError.message : "Scan failed.";
-      if (msg === "MISSING_GEMINI_API_KEY") {
-        setError(
-          "Gemini API key is not configured. Add VITE_GEMINI_API_KEY in frontend/.env (or GEMINI_API_KEY on reset-server)."
-        );
+      if (msg === "MISSING_SCAN_SERVER_URL") {
+        setError("Scan backend is not configured. Set VITE_RESET_SERVER_URL in frontend/.env.");
       } else {
         setError(msg);
       }
@@ -307,6 +310,11 @@ function PhotoAutofillModal({
                 onChange={(event) => {
                   const nextDay = Number.parseInt(event.target.value, 10);
                   setTargetDayIndex(nextDay);
+                  if (hasScanned && lastEntries.length > 0 && !scanning) {
+                    const rematched = matchExtractedEntriesToRows(lastEntries, rows, nextDay, targetShift);
+                    setMatched(rematched.matched);
+                    setUnmatched(rematched.unmatched);
+                  }
                 }}
                 disabled={scanning}
                 className="h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-[#555] dark:bg-[#1a1a1a] dark:text-white"
@@ -337,8 +345,10 @@ function PhotoAutofillModal({
                     disabled={scanning}
                     onClick={() => {
                       setTargetShift(option.value);
-                      if (selectedFile && !scanning) {
-                        resetResults();
+                      if (hasScanned && lastEntries.length > 0 && !scanning) {
+                        const rematched = matchExtractedEntriesToRows(lastEntries, rows, targetDayIndex, option.value);
+                        setMatched(rematched.matched);
+                        setUnmatched(rematched.unmatched);
                       }
                     }}
                     className={`h-10 rounded-xl border text-xs font-bold transition touch-manipulation ${
@@ -525,7 +535,9 @@ function PhotoAutofillModal({
                     <div
                       key={item.id}
                       className={`flex items-center gap-2.5 rounded-xl border p-2.5 transition ${
-                        item.selected
+                        item.needsReview
+                          ? "border-amber-400 bg-amber-50/70 dark:border-amber-600/80 dark:bg-amber-950/30"
+                          : item.selected
                           ? "border-emerald-300 bg-emerald-50/50 dark:border-emerald-700/60 dark:bg-emerald-950/20"
                           : "border-slate-200 bg-white opacity-75 dark:border-[#444] dark:bg-[#1a1a1a]"
                       }`}
@@ -551,6 +563,11 @@ function PhotoAutofillModal({
                           {item.ocrLatinName ? ` (${item.ocrLatinName})` : ""} · {item.matchScore}%
                           {item.parts.length > 1 ? ` · Sum: ${item.parts.join(" + ")}` : ""}
                         </p>
+                        {item.needsReview && item.reviewReason ? (
+                          <p className="mt-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            ⚠ {item.reviewReason}
+                          </p>
+                        ) : null}
                       </div>
                       <input
                         type="number"
