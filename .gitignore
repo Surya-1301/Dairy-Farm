@@ -26,12 +26,6 @@ firebase-debug.log
 *.swo
 *~
 
-# Cursor AI
-.cursor/
-
-# Vercel
-.vercel
-
 # Render
 .render
 
