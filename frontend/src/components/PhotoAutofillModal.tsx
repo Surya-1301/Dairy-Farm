@@ -251,13 +251,17 @@ function PhotoAutofillModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[160] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+      style={{
+        paddingTop: "max(0.75rem, var(--safe-area-inset-top))",
+        paddingBottom: "max(0.75rem, var(--safe-area-inset-bottom))"
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="photo-autofill-title"
       onClick={handleClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl dark:border dark:border-[#444] dark:bg-[#212121]"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl bg-white shadow-2xl dark:border dark:border-[#444] dark:bg-[#212121]"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}

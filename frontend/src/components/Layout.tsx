@@ -97,7 +97,7 @@ function Layout({ children, hideBottomNav }: LayoutProps) {
     <div
       className={`bg-slate-50 dark:bg-[#161616] ${
         isDashboardPage
-          ? "h-screen md:min-h-screen overflow-hidden md:overflow-visible flex flex-col"
+          ? "h-dvh md:min-h-screen overflow-hidden md:overflow-visible flex flex-col"
           : "min-h-screen"
       }`}
       style={{

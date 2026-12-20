@@ -35,19 +35,19 @@ function Profile() {
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const blobUrlRef = useRef("");
+  const isDirtyRef = useRef(false);
+  const hydratedEmailRef = useRef<string | null>(activeUser?.email ?? null);
+  const mountedRef = useRef(true);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("success");
   const [loading, setLoading] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(!isAuthReady());
 
-  const refreshProfile = () => {
-    const nextActiveUser = getActiveUser();
-    const nextProfile = getCurrentUserProfile();
-
-    setActiveUser(nextActiveUser);
-    setProfile(nextProfile);
-
+  const applyProfileToForm = (
+    nextProfile: ReturnType<typeof getCurrentUserProfile>,
+    nextActiveUser: ReturnType<typeof getActiveUser>
+  ) => {
     if (nextProfile) {
       setName(nextProfile.name?.trim() || "");
       setEmail(nextProfile.email?.trim() || "");
@@ -61,34 +61,64 @@ function Profile() {
       setFarmName("");
       setAvatarUrl("");
     }
+  };
+
+  const refreshProfile = () => {
+    const nextActiveUser = getActiveUser();
+    const nextProfile = getCurrentUserProfile();
+    const nextEmail = nextActiveUser?.email ?? null;
+
+    if (hydratedEmailRef.current !== nextEmail) {
+      hydratedEmailRef.current = nextEmail;
+      isDirtyRef.current = false;
+    }
+
+    setActiveUser(nextActiveUser);
+    setProfile(nextProfile);
+
+    if (!isDirtyRef.current) {
+      applyProfileToForm(nextProfile, nextActiveUser);
+    }
 
     void fetchCurrentUserProfile().then((cloudProfile) => {
-      if (!cloudProfile) {
+      if (!mountedRef.current || !cloudProfile) {
+        return;
+      }
+
+      if (hydratedEmailRef.current && nextEmail !== hydratedEmailRef.current) {
         return;
       }
 
       setProfile(cloudProfile);
-      setName(cloudProfile.name?.trim() || "");
-      setEmail(cloudProfile.email?.trim() || "");
-      setPhone(cloudProfile.phone?.trim() || "");
-      setFarmName(cloudProfile.farmName?.trim() || "");
-      setAvatarUrl(cloudProfile.avatarUrl?.trim() || "");
+
+      // Never overwrite form inputs while the user is actively editing them
+      if (!isDirtyRef.current) {
+        applyProfileToForm(cloudProfile, nextActiveUser);
+      }
     });
   };
 
   useEffect(() => {
+    mountedRef.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
     const checkAuthAndLoadProfile = () => {
       if (isAuthReady()) {
         setIsInitializing(false);
         refreshProfile();
       } else {
-        const timer = setTimeout(checkAuthAndLoadProfile, 50);
-        return () => clearTimeout(timer);
+        timer = setTimeout(checkAuthAndLoadProfile, 50);
       }
     };
 
-    const cleanup = checkAuthAndLoadProfile();
-    return cleanup;
+    checkAuthAndLoadProfile();
+
+    return () => {
+      mountedRef.current = false;
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -134,6 +164,7 @@ function Profile() {
         throw new Error("Failed to update profile. Please check your internet connection and try again.");
       }
 
+      isDirtyRef.current = false;
       setProfile(nextProfile);
       setMessageType("success");
       setMessage("Profile saved successfully!");
@@ -229,6 +260,7 @@ function Profile() {
     }
     const blobUrl = URL.createObjectURL(file);
     blobUrlRef.current = blobUrl;
+    isDirtyRef.current = true;
     setAvatarUrl(blobUrl);
     setPendingAvatarFile(file);
     setMessage("");
@@ -239,6 +271,7 @@ function Profile() {
       URL.revokeObjectURL(blobUrlRef.current);
       blobUrlRef.current = "";
     }
+    isDirtyRef.current = true;
     setPendingAvatarFile(null);
     setAvatarUrl("");
     setMessageType("success");
@@ -383,7 +416,10 @@ function Profile() {
               <input
                 type="text"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  isDirtyRef.current = true;
+                  setName(event.target.value);
+                }}
                 placeholder="Enter your full name"
                 required
                 disabled={loading}
@@ -403,7 +439,10 @@ function Profile() {
               <input
                 type="tel"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) => {
+                  isDirtyRef.current = true;
+                  setPhone(event.target.value);
+                }}
                 placeholder="Enter your phone number"
                 disabled={loading}
                 autoComplete="tel"
@@ -422,7 +461,10 @@ function Profile() {
               <input
                 type="text"
                 value={farmName}
-                onChange={(event) => setFarmName(event.target.value)}
+                onChange={(event) => {
+                  isDirtyRef.current = true;
+                  setFarmName(event.target.value);
+                }}
                 placeholder="Enter your dairy farm name (e.g. Raipur Dairy Farm)"
                 disabled={loading}
                 className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-[#444] dark:bg-[#161616] dark:text-white dark:placeholder:text-slate-500"
