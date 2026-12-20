@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import PhotoAutofillModal, { type PhotoAutofillUpdate } from "./PhotoAutofillModal";
 import { getCustomers, subscribeCustomersChanged, notifyCustomersChanged } from "../utils/customerData";
 import { notifyMilkDataChanged } from "../utils/milkData";
 
@@ -544,6 +545,7 @@ function CustomerTable() {
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
+  const [showPhotoAutofillModal, setShowPhotoAutofillModal] = useState(false);
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerShift, setNewCustomerShift] = useState<"Both" | "M" | "E">("Both");
   const [addCustomerError, setAddCustomerError] = useState("");
@@ -1324,6 +1326,29 @@ function CustomerTable() {
       return { ...row, days: nextDays };
     });
 
+    saveState({ dayCount, startDay, rows: nextRows });
+  };
+
+  const applyPhotoAutofillUpdates = (dayIndex: number, updates: PhotoAutofillUpdate[]) => {
+    if (updates.length === 0) return;
+
+    const valueBySerial = new Map<number, number>();
+    for (const update of updates) {
+      valueBySerial.set(update.rowSerialNumber, update.value);
+    }
+
+    const nextRows = rows.map((row) => {
+      const nextValue = valueBySerial.get(row.serialNumber);
+      if (nextValue === undefined) {
+        return row;
+      }
+
+      const nextDays = [...row.days];
+      nextDays[dayIndex] = nextValue;
+      return { ...row, days: nextDays };
+    });
+
+    setSelectedDayIndex(dayIndex);
     saveState({ dayCount, startDay, rows: nextRows });
   };
 
@@ -2199,6 +2224,23 @@ function CustomerTable() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowPhotoAutofillModal(true)}
+              aria-label="Scan photo to autofill"
+              className="flex min-h-[40px] items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 shadow-sm active:scale-95 touch-manipulation cursor-pointer dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"
+                />
+                <circle cx="12" cy="13" r="3" strokeWidth={2} />
+              </svg>
+              <span>Scan</span>
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 setNewCustomerName("");
                 setNewCustomerShift("Both");
@@ -2314,6 +2356,13 @@ function CustomerTable() {
             className="w-full min-w-0 min-h-[48px] rounded-full border border-indigo-500 lg:w-auto bg-indigo-500 px-1.5 py-2 text-[10px] sm:text-[11px] lg:text-[12px] font-semibold text-white active:scale-95 touch-manipulation whitespace-nowrap"
           >
             Archived Sheets
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPhotoAutofillModal(true)}
+            className="w-full min-w-0 min-h-[48px] rounded-full border border-sky-500 lg:w-auto bg-sky-500 px-2.5 py-2 text-[10px] sm:text-[11px] lg:text-[12px] font-semibold text-white active:scale-95 touch-manipulation whitespace-nowrap"
+          >
+            Scan Photo
           </button>
         </div>
         <div className="contents lg:flex lg:items-center lg:gap-2">
@@ -3316,6 +3365,17 @@ function CustomerTable() {
         </table>
       </div>
       </div>
+
+      <PhotoAutofillModal
+        open={showPhotoAutofillModal}
+        onClose={() => setShowPhotoAutofillModal(false)}
+        rows={rows}
+        startDay={startDay}
+        dayCount={dayCount}
+        defaultDayIndex={selectedDayIndex}
+        defaultShift={dailyShiftFilter}
+        onApply={applyPhotoAutofillUpdates}
+      />
     </div>
   );
 }

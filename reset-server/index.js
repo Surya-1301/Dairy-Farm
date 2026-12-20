@@ -83,7 +83,14 @@ function isValidEmail(email) {
   return typeof email === "string" && email.length > 3 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-app.use(express.json({ limit: "16kb" }));
+const jsonSmall = express.json({ limit: "16kb" });
+const jsonImage = express.json({ limit: "8mb" });
+app.use((req, res, next) => {
+  if (req.path === "/api/scan-milk-sheet") {
+    return jsonImage(req, res, next);
+  }
+  return jsonSmall(req, res, next);
+});
 app.use(
   cors({
     origin(origin, callback) {
@@ -218,6 +225,116 @@ app.post("/deleteUserAccount", async (req, res) => {
   }
 });
 
+
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+app.post("/api/scan-milk-sheet", rateLimit, async (req, res) => {
+  const geminiApiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!geminiApiKey) {
+    res.status(503).json({
+      error: "GEMINI_API_KEY is not configured on the server yet."
+    });
+    return;
+  }
+
+  const imageBase64 = typeof req.body?.imageBase64 === "string" ? req.body.imageBase64 : "";
+  const mimeType = typeof req.body?.mimeType === "string" ? req.body.mimeType : "image/jpeg";
+  const customerNames = Array.isArray(req.body?.customerNames)
+    ? req.body.customerNames.filter((n) => typeof n === "string").map((n) => n.trim()).filter(Boolean).slice(0, 200)
+    : [];
+
+  if (!imageBase64 || imageBase64.length < 100) {
+    res.status(400).json({ error: "Valid imageBase64 is required." });
+    return;
+  }
+
+  const prompt = `You are reading a handwritten Hindi dairy milk purchase register ("दुग्ध खरीद रजिस्टर").
+This page has TWO side-by-side tables (left table and right table). Each table has columns:
+- क्रम सं० (serial number)
+- कोड सं० (code number)
+- सदस्य का नाम (customer name, written in Hindi)
+- मात्रा लीटर मे (quantity in liters) — IGNORE
+- FAT % — IGNORE
+- SNF % — IGNORE
+- मूल्य (price / amount in rupees) — EXTRACT THIS
+
+Read EVERY filled customer row in BOTH the left table AND the right table, top to bottom.
+For each row, copy the EXACT Hindi spelling in nameHindi, and provide a LITERAL English transliteration in nameEnglish.
+Do NOT guess or substitute different names (for example: "सुरेश" -> "Suresh", "सौरभ" -> "Saurabh", "सुदेश" -> "Sudesh", "सुनीतापाल" -> "Sunita Pal").
+
+Also read the top header:
+- दिनांक (date, e.g. "11/12/26") -> extract dayNumber as integer (e.g. 11)
+- समय (shift): "सुबह" -> "M", "शाम" or "सांय" -> "E"
+
+Do NOT merge duplicate customer rows — list every row separately (if a name appears twice with two different मूल्य values, output two entries).
+Ignore summary/total boxes at the bottom ("संघ से प्राप्त दूध", "समिति द्वारा भेजा गया दूध") and any scribbled vertical numbers between the two tables.
+Return ONLY valid JSON matching the schema.`;
+
+  const responseSchema = {
+    type: "OBJECT",
+    properties: {
+      date: { type: "STRING" },
+      dayNumber: { type: "INTEGER" },
+      shift: { type: "STRING", enum: ["M", "E"] },
+      entries: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            nameHindi: { type: "STRING" },
+            nameEnglish: { type: "STRING" },
+            mulya: { type: "NUMBER" },
+            side: { type: "STRING", enum: ["left", "right"] }
+          },
+          required: ["nameHindi", "nameEnglish", "mulya"]
+        }
+      }
+    },
+    required: ["entries"]
+  };
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(geminiApiKey)}`;
+    const geminiRes = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: imageBase64 } }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          responseSchema
+        }
+      })
+    });
+
+    if (!geminiRes.ok) {
+      const errBody = await geminiRes.text().catch(() => "");
+      console.error("Gemini API error:", geminiRes.status, errBody.slice(0, 200));
+      res.status(502).json({ error: `Gemini API failed (${geminiRes.status})` });
+      return;
+    }
+
+    const data = await geminiRes.json();
+    const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawJson) {
+      res.status(502).json({ error: "Gemini returned an empty response." });
+      return;
+    }
+
+    res.json(JSON.parse(rawJson));
+  } catch (error) {
+    console.error("scan-milk-sheet error:", error?.message || error);
+    res.status(500).json({ error: "Failed to scan milk sheet." });
+  }
+});
 
 const PORT = process.env.PORT || 8787;
 app.listen(PORT, () => {
