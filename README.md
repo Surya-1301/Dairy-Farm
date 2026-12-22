@@ -21,7 +21,7 @@
 
 ## 📱 Android Application & Download Portal
 
-![Dairy Farm Download](download-page/og.png)
+![Dairy Farm Download](frontend/public/app.png)
 
 Dairy Farm is packaged as a high-performance Android app using Capacitor — sharing the identical interface, customer data, and Firestore backend as the web portal.
 
