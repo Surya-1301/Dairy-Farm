@@ -630,15 +630,26 @@ export default function OwnerDashboard() {
       const userProfiles = await fetchAllUserProfiles(true);
       const snapshots = await Promise.all(
         userProfiles.map(async (profile) => {
-          const [customers, sheet] = await Promise.all([
+          const [customers, sheet, history] = await Promise.all([
             getCustomersByEmail(profile.email, true),
-            getSheetByEmail(profile.email, true)
+            getSheetByEmail(profile.email, true),
+            getHistoryByEmail(profile.email, true).catch(() => [])
           ]);
 
-          const sheetTotal = sheet.rows.reduce(
+          const currentSheetTotal = sheet.rows.reduce(
             (sum, row) => sum + row.days.reduce((rowSum, value) => rowSum + (value || 0), 0),
             0
           );
+          const historyTotal = history.reduce(
+            (sum, entry) =>
+              sum +
+              entry.rows.reduce(
+                (rowSum, row) => rowSum + row.days.reduce((daySum, value) => daySum + (value || 0), 0),
+                0
+              ),
+            0
+          );
+          const sheetTotal = Number((currentSheetTotal + historyTotal).toFixed(2));
 
           const uniqueCustomers = new Set(
             customers.filter((c) => c.name.trim()).map((c) => c.name.trim().toLowerCase())
@@ -1128,13 +1139,13 @@ export default function OwnerDashboard() {
 
             {/* Search Input */}
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+              <span className="pointer-events-none z-10 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-300 text-sm">🔍</span>
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by dairy name, owner email or phone..."
-                className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-8 text-xs md:text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-[#444] dark:bg-[#161616] dark:text-white transition"
+                className="w-full h-10 rounded-xl border border-slate-200/80 bg-white/80 pl-9 pr-8 text-xs md:text-sm text-slate-900 placeholder:text-slate-400 outline-none backdrop-blur-sm focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-white/10 transition"
               />
               {searchQuery ? (
                 <button
@@ -1172,7 +1183,7 @@ export default function OwnerDashboard() {
           {filteredUsers.length > 0 && (
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-[#333] dark:bg-[#171717] dark:text-slate-400">
+                <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                   <tr>
                     <th className="px-5 py-3.5">User</th>
                     <th className="px-4 py-3.5">Contact</th>
@@ -1184,7 +1195,7 @@ export default function OwnerDashboard() {
                 <tbody className="divide-y divide-slate-100 dark:divide-[#2a2a2a]">
                   {filteredUsers.map((user) => {
                     return (
-                      <tr key={user.email} className="hover:bg-slate-50/80 dark:hover:bg-[#222]/80 transition">
+                      <tr key={user.email} className="hover:bg-slate-50/80 dark:hover:bg-white/5 transition">
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
                             <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-xs shadow-xs ${getAvatarBg(user.email)}`}>
@@ -1249,10 +1260,10 @@ export default function OwnerDashboard() {
 
           {/* MOBILE CARDS VIEW */}
           {filteredUsers.length > 0 && (
-            <div className="md:hidden divide-y divide-slate-100 dark:divide-[#2a2a2a] p-3 space-y-3">
+            <div className="md:hidden p-3 space-y-3">
               {filteredUsers.map((user) => {
                 return (
-                  <div key={user.email} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-[#333] dark:bg-[#1a1a1a] space-y-3">
+                  <div key={user.email} className="card rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-xs backdrop-blur-md dark:border-[#333] dark:bg-[#212121]/80 space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${getAvatarBg(user.email)}`}>
@@ -1269,7 +1280,7 @@ export default function OwnerDashboard() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-2.5 text-xs dark:bg-[#141414]">
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2.5 text-xs dark:border-white/10 dark:bg-white/5">
                       <div>
                         <span className="text-slate-400">Customers:</span>
                         <span className="font-bold text-slate-800 dark:text-slate-200 ml-1">{user.customerCount}</span>
@@ -2183,7 +2194,7 @@ export default function OwnerDashboard() {
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
                             placeholder="Full name"
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs md:text-sm text-slate-900 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-[#444] dark:bg-[#161616] dark:text-white"
+                            className="h-10 w-full rounded-xl border border-slate-200/80 bg-white/80 px-3 text-xs md:text-sm text-slate-900 outline-none backdrop-blur-sm focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-white/10"
                           />
                         </div>
 
@@ -2196,7 +2207,7 @@ export default function OwnerDashboard() {
                             value={editPhone}
                             onChange={(e) => setEditPhone(e.target.value)}
                             placeholder="Phone number"
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs md:text-sm text-slate-900 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-[#444] dark:bg-[#161616] dark:text-white"
+                            className="h-10 w-full rounded-xl border border-slate-200/80 bg-white/80 px-3 text-xs md:text-sm text-slate-900 outline-none backdrop-blur-sm focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-white/10"
                           />
                         </div>
 
@@ -2209,7 +2220,7 @@ export default function OwnerDashboard() {
                             value={editEmail}
                             onChange={(e) => setEditEmail(e.target.value)}
                             placeholder="Email address"
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs md:text-sm text-slate-900 outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-[#444] dark:bg-[#161616] dark:text-white"
+                            className="h-10 w-full rounded-xl border border-slate-200/80 bg-white/80 px-3 text-xs md:text-sm text-slate-900 outline-none backdrop-blur-sm focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/20 dark:border-white/15 dark:bg-white/5 dark:text-white dark:focus:bg-white/10"
                           />
                         </div>
                       </div>

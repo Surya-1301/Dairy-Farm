@@ -198,7 +198,7 @@ function Layout({ children, hideBottomNav }: LayoutProps) {
               <div
                 role="menu"
                 aria-label="App menu"
-                className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-[#333333] dark:bg-[#212121]"
+                className="apple-menu-enter absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-[#333333] dark:bg-[#212121]"
               >
                 {HEADER_MENU_LINKS.map((link) => (
                   <button
@@ -222,11 +222,12 @@ function Layout({ children, hideBottomNav }: LayoutProps) {
       </header>
 
       <main
-        className={`mx-auto w-full max-w-6xl ${
+        key={location.pathname}
+        className={`apple-page-enter mx-auto w-full max-w-6xl ${
           shouldHideBottomNav
             ? "px-4 py-3 pb-6 md:px-8 md:py-8 md:pb-12"
             : isDashboardPage
-            ? "px-3 py-2 pb-[calc(4.5rem+var(--safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-20 flex-1 min-h-0 overflow-hidden md:overflow-visible flex flex-col"
+            ? "px-3 py-2 pb-[calc(4.5rem+var(--safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-20 flex-1 min-h-0 overflow-y-auto md:overflow-visible flex flex-col"
             : isMilkSheetPage
             ? "px-4 py-3 pb-[calc(7rem+var(--safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-0"
             : "px-4 py-3 pb-[calc(7rem+var(--safe-area-inset-bottom))] md:px-8 md:py-8 md:pb-20"

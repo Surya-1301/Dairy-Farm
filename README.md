@@ -5,6 +5,8 @@
 [![Android app](https://img.shields.io/badge/Android-APK_download-3DDC84?logo=android&logoColor=white)](https://github.com/Surya-1301/Dairy-Farm/releases)
 [![License](https://img.shields.io/github/license/Surya-1301/Dairy-Farm)](LICENSE)
 
+![Dairy Farm ](frontend/public/og.png)
+
 **Complete milk collection, customer directory, and accounting management system.** Available as both a modern responsive Web App and a native Android App with real-time cloud synchronization.
 
 <div align="center">
@@ -17,13 +19,16 @@
 
 ---
 
-## 📱 Android Application
+## 📱 Android Application & Download Portal
 
-![Dairy Farm Download](frontend/public/app.png)
+![Dairy Farm Download](download-page/og.png)
 
 Dairy Farm is packaged as a high-performance Android app using Capacitor — sharing the identical interface, customer data, and Firestore backend as the web portal.
 
-📥 **Download Latest APK:** [https://www.dairyfarm.dpdns.org](https://www.dairyfarm.dpdns.org)
+The standalone APK download portal lives in [`download-page/`](download-page/index.html) and deploys directly to Netlify with zero build step:
+- **Live GitHub Releases:** Automatically fetches the latest `.apk`, version tag, file size, release date, changelog, and previous releases from GitHub.
+- **Verification & Desktop QR:** Displays the APK **SHA-256** checksum with one-click copy and generates a scannable QR code (`qr.min.js`) for instant phone downloads.
+- **Adaptive Theme & iOS Notice:** Dark/Light mode toggle with system preference detection, plus an automatic banner guiding iPhone/iPad visitors to the web app.
 
 - **Real-Time Cloud Sync:** Changes made on Android appear instantaneously on the web and vice versa.
 - **Offline Resilience:** Cached offline support with automatic re-sync upon network reconnection.
@@ -56,10 +61,11 @@ Dairy Farm is packaged as a high-performance Android app using Capacitor — sha
 - **Quick Filters:** Filter pills for `All`, `M & E`, `Morning`, and `Evening`.
 - **Interactive Details Modal:** Tap any customer card to edit name, phone number, address, and shift assignment with automatic synchronization to active sheets.
 
-### 4. 👑 Executive Owner Dashboard (`/owner-dashboard`)
+### 4. 👑 Executive Owner Dashboard
 - **Multi-Tenant Overview:** Monitor all dairy members, sheets, active customers, total milk volume, and aggregate earnings.
 - **User Sheet Inspection:** View, live-edit, and export PDF/Excel reports for any registered user.
 - **Password Administration:** Generate and dispatch secure password-reset links with automated toast dismissals (5s timer).
+- **Strict Role-Based Access:** Owner accounts are restricted exclusively to the owner dashboard and profile settings, while regular member accounts cannot access owner administration views.
 - **Distraction-Free UI:** Clean, dedicated owner workspace with hidden public navigation bars.
 
 ### 5. 🔐 Authentication & Personalization
@@ -74,7 +80,7 @@ Dairy Farm is packaged as a high-performance Android app using Capacitor — sha
 
 ### Frontend & Mobile
 - **Core:** [React 18](https://react.dev/) · [TypeScript 5](https://www.typescriptlang.org/) · [Vite 5](https://vitejs.dev/)
-- **Styling:** [Tailwind CSS 3](https://tailwindcss.com/) with responsive breakpoints and custom dark palettes
+- **Styling:** [Tailwind CSS 3](https://tailwindcss.com/) with Apple Fluid UI spring transitions, frosted vibrancy, fluid page/modal animations, and native Dark/Light themes
 - **Mobile Runtime:** [Capacitor 8](https://capacitorjs.com/) (`@capacitor/android`, `@capacitor/app`, `@capacitor/filesystem`, `@capacitor/share`)
 - **Icons & Branding:** High-resolution transparent circular emblem favicons & vector icons
 - **Data Visualization:** [Recharts](https://recharts.org/)
@@ -92,11 +98,16 @@ Dairy Farm is packaged as a high-performance Android app using Capacitor — sha
 
 ```txt
 Dairy-Farm/
+├─ download-page/              # Standalone static APK download portal for Netlify
+│  ├─ index.html               # Single-file download page (GitHub Releases API, SHA-256, QR)
+│  ├─ icon.png                 # App emblem icon
+│  ├─ og.png                   # 1200×630 OpenGraph social preview image
+│  └─ qr.min.js                # Local QR SVG generator
 ├─ frontend/                   # Web and Capacitor React client
 │  ├─ public/                 # Static assets, circular favicons (PNG, ICO), PWA manifest
 │  ├─ src/
 │  │  ├─ assets/              # Association logos (logo-round.png, banner)
-│  │  ├─ components/          # Reusable UI (CustomerTable, SummaryTable, Layout, Chart)
+│  │  ├─ components/          # Reusable UI (CustomerTable, SummaryTable, Layout, BottomNav, Chart)
 │  │  ├─ firebase/            # Firebase client initialization & Auth helpers
 │  │  ├─ pages/               # Application pages:
 │  │  │  ├─ Login.tsx         # Sign-in, sign-up with OTP verification
@@ -111,7 +122,9 @@ Dairy-Farm/
 │  ├─ capacitor.config.ts     # Capacitor configuration (com.dairyfarm.app)
 │  └─ tailwind.config.js      # Custom theme, colors, and layout utilities
 ├─ reset-server/               # Standalone password-reset bridge (Node.js + Firebase Admin)
-├─ DEPLOYMENT.md               # Production deployment guide
+├─ netlify.toml                # Netlify publish config for download-page/
+├─ firebase.json               # Firebase Hosting & Firestore config
+├─ firestore.rules             # Firestore security rules
 ├─ LICENSE                     # Project license
 └─ README.md                   # Project documentation
 ```

@@ -490,7 +490,7 @@ function History() {
 
         {/* Live Search Input in Same Row */}
         <div className="relative w-44 sm:w-64 md:w-72 shrink-0">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <span className="pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-300 text-xs">🔍</span>
           <input
             type="search"
             value={searchQuery}

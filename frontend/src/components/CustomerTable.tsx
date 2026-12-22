@@ -2241,19 +2241,6 @@ function CustomerTable() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setNewCustomerName("");
-                setNewCustomerShift("Both");
-                setAddCustomerError("");
-                setShowAddCustomerModal(true);
-              }}
-              className="flex min-h-[40px] items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700 shadow-sm active:scale-95 touch-manipulation cursor-pointer dark:border-brand-800/60 dark:bg-brand-950/40 dark:text-brand-300"
-            >
-              <span className="text-sm font-extrabold leading-none">+</span>
-              <span>Customer</span>
-            </button>
-            <button
-              type="button"
               onClick={openSaveNameModal}
               className="flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 touch-manipulation cursor-pointer"
             >
@@ -2263,34 +2250,6 @@ function CustomerTable() {
               <span>Save</span>
             </button>
           </div>
-        </div>
-
-        {/* Mobile Search */}
-        <div className="relative w-full">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
-              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-              <path d="M16.5 16.5 21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </span>
-          <input
-            type="search"
-            value={customerSearch}
-            onChange={(event) => setSheetSearch(event.target.value)}
-            placeholder="Search customer name..."
-            aria-label="Search customer name"
-            className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-[#444] dark:bg-[#1c1c1c] dark:text-white dark:placeholder:text-slate-500"
-          />
-          {customerSearch ? (
-            <button
-              type="button"
-              onClick={() => setSheetSearch("")}
-              aria-label="Clear customer search"
-              className="absolute inset-y-0 right-2 flex items-center rounded-full px-2 text-lg leading-none text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
-            >
-              ×
-            </button>
-          ) : null}
         </div>
       </div>
 
@@ -2374,7 +2333,7 @@ function CustomerTable() {
             Save to History
           </button>
           <div className="relative hidden order-8 lg:order-1 lg:flex w-full min-w-0 flex-1 lg:min-w-[220px]">
-            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400" aria-hidden="true">
+            <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
                 <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
                 <path d="M16.5 16.5 21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -2688,12 +2647,12 @@ function CustomerTable() {
       {/* Daily Quick Entry View on Mobile (< md only) */}
       <div className="flex md:hidden flex-col gap-3 w-full flex-1 min-h-0">
         {/* Day Stepper & Carousel */}
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 p-2.5 dark:border-[#333] dark:bg-white/5">
+        <div className="card flex items-center justify-between rounded-2xl border border-slate-200 bg-white/80 p-2.5 shadow-sm backdrop-blur-md dark:border-[#333] dark:bg-[#212121]/80">
           <button
             type="button"
             onClick={() => setSelectedDayIndex((prev) => Math.max(0, prev - 1))}
             disabled={selectedDayIndex === 0}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white font-bold text-slate-700 shadow-sm disabled:opacity-30 active:scale-95 dark:border-[#444] dark:bg-[#252525] dark:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 font-bold text-slate-700 shadow-sm disabled:opacity-30 active:scale-95 dark:border-white/15 dark:bg-white/10 dark:text-white"
             aria-label="Previous Day"
           >
             ‹
@@ -2710,7 +2669,7 @@ function CustomerTable() {
             type="button"
             onClick={() => setSelectedDayIndex((prev) => Math.min(dayCount - 1, prev + 1))}
             disabled={selectedDayIndex >= dayCount - 1}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white font-bold text-slate-700 shadow-sm disabled:opacity-30 active:scale-95 dark:border-[#444] dark:bg-[#252525] dark:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 font-bold text-slate-700 shadow-sm disabled:opacity-30 active:scale-95 dark:border-white/15 dark:bg-white/10 dark:text-white"
             aria-label="Next Day"
           >
             ›
@@ -2733,6 +2692,34 @@ function CustomerTable() {
               Day {startDay + dIdx}
             </button>
           ))}
+        </div>
+
+        {/* Mobile Search */}
+        <div className="relative w-full">
+          <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+              <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+              <path d="M16.5 16.5 21 21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <input
+            type="search"
+            value={customerSearch}
+            onChange={(event) => setSheetSearch(event.target.value)}
+            placeholder="Search customer name..."
+            aria-label="Search customer name"
+            className="min-h-[42px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-9 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30 dark:border-[#444] dark:bg-[#1c1c1c] dark:text-white dark:placeholder:text-slate-500"
+          />
+          {customerSearch ? (
+            <button
+              type="button"
+              onClick={() => setSheetSearch("")}
+              aria-label="Clear customer search"
+              className="absolute inset-y-0 right-2 flex items-center rounded-full px-2 text-lg leading-none text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+            >
+              ×
+            </button>
+          ) : null}
         </div>
 
         {/* Shift Filter Pills */}

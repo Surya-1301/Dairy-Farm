@@ -1,5 +1,5 @@
 import { getActiveUser } from "../firebase/auth";
-import { getSheetByEmail } from "../firebase/data";
+import { getHistoryByEmail, getSheetByEmail } from "../firebase/data";
 
 export const MILK_DATA_CHANGED_EVENT = "dairy-farm-milk-data-changed";
 
@@ -89,12 +89,35 @@ export async function getMilkChartData(): Promise<MilkChartPoint[]> {
 }
 
 export async function getMilkDashboardSummary(): Promise<MilkDashboardSummary> {
-  const sheet = await readCurrentSheet();
+  const activeUser = getActiveUser();
+  if (!activeUser?.email) {
+    return {
+      totalCustomers: 0,
+      totalAmount: 0,
+      morningMilk: 0,
+      eveningMilk: 0
+    };
+  }
+
+  const [sheet, history] = await Promise.all([
+    getSheetByEmail(activeUser.email),
+    getHistoryByEmail(activeUser.email).catch(() => [])
+  ]);
+
+  const historyTotal = history.reduce(
+    (sum, entry) =>
+      sum +
+      entry.rows.reduce(
+        (rowSum, row) => rowSum + row.days.reduce((daySum, value) => daySum + (value || 0), 0),
+        0
+      ),
+    0
+  );
 
   if (!sheet) {
     return {
       totalCustomers: 0,
-      totalAmount: 0,
+      totalAmount: Number(historyTotal.toFixed(2)),
       morningMilk: 0,
       eveningMilk: 0
     };
@@ -108,14 +131,14 @@ export async function getMilkDashboardSummary(): Promise<MilkDashboardSummary> {
   const eveningMilk = sheet.rows
     .filter((row) => row.shift === "E")
     .reduce((sum, row) => sum + row.days.reduce((rowSum, value) => rowSum + value, 0), 0);
-  const totalAmount = sheet.rows.reduce(
+  const currentTotal = sheet.rows.reduce(
     (sum, row) => sum + row.days.reduce((rowSum, value) => rowSum + value, 0),
     0
   );
 
   return {
     totalCustomers,
-    totalAmount: Number(totalAmount.toFixed(2)),
+    totalAmount: Number((currentTotal + historyTotal).toFixed(2)),
     morningMilk: Number(morningMilk.toFixed(2)),
     eveningMilk: Number(eveningMilk.toFixed(2))
   };

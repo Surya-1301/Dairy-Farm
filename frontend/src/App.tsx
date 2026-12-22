@@ -62,7 +62,8 @@ function App() {
       if (
         window.location.pathname === "/login" ||
         window.location.pathname === "/" ||
-        window.location.pathname === "/dashboard"
+        window.location.pathname === "/dashboard" ||
+        window.location.pathname === "/owner-dashboard"
       ) {
         void CapacitorApp.exitApp();
         return;
@@ -71,7 +72,7 @@ function App() {
       if (window.history.length > 1) {
         navigate(-1);
       } else {
-        navigate("/dashboard");
+        navigate(getActiveUser()?.role === "owner" ? "/owner-dashboard" : "/dashboard");
       }
     }).then((handle) => {
       listener = handle;
@@ -92,6 +93,18 @@ function App() {
 
   const isOwner = getActiveUser()?.role === "owner";
 
+  const renderUserRoute = (page: JSX.Element) => {
+    if (!authenticated) return <Navigate to="/login" replace />;
+    if (isOwner) return <Navigate to="/owner-dashboard" replace />;
+    return <Layout>{page}</Layout>;
+  };
+
+  const renderOwnerRoute = (page: JSX.Element) => {
+    if (!authenticated) return <Navigate to="/login" replace />;
+    if (!isOwner) return <Navigate to="/dashboard" replace />;
+    return page;
+  };
+
   return (
     <>
       <Routes>
@@ -104,56 +117,10 @@ function App() {
         path="/login"
         element={authenticated ? <Navigate to={isOwner ? "/owner-dashboard" : "/dashboard"} replace /> : <Login />}
       />
-      <Route
-        path="/dashboard"
-        element={
-          authenticated ? (
-            isOwner ? (
-              <Navigate to="/owner-dashboard" replace />
-            ) : (
-              <Layout>
-                <Dashboard />
-              </Layout>
-            )
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/owner-dashboard"
-        element={
-          authenticated ? (
-            <OwnerDashboard />
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/customer-details"
-        element={
-          authenticated ? (
-            <Layout>
-              <CustomerDetails />
-            </Layout>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
-      <Route
-        path="/history"
-        element={
-          authenticated ? (
-            <Layout>
-              <History />
-            </Layout>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/dashboard" element={renderUserRoute(<Dashboard />)} />
+      <Route path="/owner-dashboard" element={renderOwnerRoute(<OwnerDashboard />)} />
+      <Route path="/customer-details" element={renderUserRoute(<CustomerDetails />)} />
+      <Route path="/history" element={renderUserRoute(<History />)} />
       <Route
         path="/profile"
         element={
@@ -166,18 +133,7 @@ function App() {
           )
         }
       />
-      <Route
-        path="/customers"
-        element={
-          authenticated ? (
-            <Layout>
-              <Customers />
-            </Layout>
-          ) : (
-            <Navigate to="/login" replace />
-          )
-        }
-      />
+      <Route path="/customers" element={renderUserRoute(<Customers />)} />
       <Route
         path="*"
         element={<Navigate to={authenticated ? (isOwner ? "/owner-dashboard" : "/dashboard") : "/login"} replace />}

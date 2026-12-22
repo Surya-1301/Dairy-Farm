@@ -70,7 +70,7 @@
   :root,
   [data-theme="dark"]{
     --bg:#070a14;
-    --bg-grad-1:rgba(14,165,233,.14);
+    --bg-grad-1:rgba(56,189,248,.14);
     --bg-grad-2:rgba(6,182,212,.09);
     --surface:#0c1222;
     --header-bg:rgba(7,10,20,.78);
@@ -82,59 +82,59 @@
     --text-1:#f8fafc;
     --text-2:#cbd5e1;
     --text-3:#94a3b8;
-    --accent:#0a84ff;
-    --accent-deep:#007aff;
-    --accent-cyan:#5ac8fa;
-    --accent-fg:#93c5fd;
-    --accent-ink:#ffffff;
-    --accent-gradient:linear-gradient(135deg,#007aff 0%,#0a84ff 50%,#5ac8fa 100%);
-    --accent-glow:rgba(10,132,255,.26);
-    --accent-light:rgba(10,132,255,.14);
-    --accent-border:rgba(90,200,250,.30);
-    --dl-bg:linear-gradient(180deg,rgba(10,132,255,.12) 0%,rgba(255,255,255,.03) 100%);
+    --accent:#38bdf8;
+    --accent-deep:#0ea5e9;
+    --accent-cyan:#06b6d4;
+    --accent-fg:#bae6fd;
+    --accent-ink:#04101f;
+    --accent-gradient:linear-gradient(135deg,#0ea5e9 0%,#38bdf8 50%,#06b6d4 100%);
+    --accent-glow:rgba(56,189,248,.22);
+    --accent-light:rgba(56,189,248,.10);
+    --accent-border:rgba(56,189,248,.32);
+    --dl-bg:linear-gradient(180deg,rgba(56,189,248,.10) 0%,rgba(255,255,255,.03) 100%);
     --phone-frame:#162036;
     --phone-bg:linear-gradient(180deg,#0c1222 0%,#070a14 100%);
     --phone-bar-bg:rgba(12,18,34,.92);
     --chip-bg:rgba(12,18,34,.90);
     --specular:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.32) 50%,transparent 100%);
-    --shadow-card:inset 0 1px 0 rgba(255,255,255,.10),0 10px 36px -8px rgba(0,0,0,.55);
+    --shadow-card:none;
     --ok:#34d399;
     --amber:#f59e0b;
-    --warn-bg:rgba(10,132,255,.12);
+    --warn-bg:rgba(56,189,248,.10);
   }
   [data-theme="light"]{
     --bg:#f1f5f9;
-    --bg-grad-1:rgba(14,165,233,.12);
-    --bg-grad-2:rgba(6,182,212,.08);
+    --bg-grad-1:rgba(14,165,233,.14);
+    --bg-grad-2:rgba(6,182,212,.09);
     --surface:#ffffff;
     --header-bg:rgba(241,245,249,.82);
     --card:rgba(255,255,255,.78);
-    --card-hover:rgba(255,255,255,.95);
+    --card-hover:rgba(255,255,255,.96);
     --card-inset:rgba(248,250,252,.92);
-    --border:rgba(15,23,42,.08);
-    --border-strong:rgba(15,23,42,.15);
+    --border:rgba(15,23,42,.10);
+    --border-strong:rgba(15,23,42,.16);
     --text-1:#0f172a;
     --text-2:#334155;
     --text-3:#475569;
-    --accent:#007aff;
-    --accent-deep:#0062cc;
-    --accent-cyan:#32ade6;
-    --accent-fg:#0062cc;
+    --accent:#0284c7;
+    --accent-deep:#0369a1;
+    --accent-cyan:#0891b2;
+    --accent-fg:#0369a1;
     --accent-ink:#ffffff;
-    --accent-gradient:linear-gradient(135deg,#007aff 0%,#2b95ff 45%,#32ade6 100%);
-    --accent-glow:rgba(0,122,255,.18);
-    --accent-light:rgba(0,122,255,.10);
-    --accent-border:rgba(0,122,255,.26);
-    --dl-bg:linear-gradient(180deg,rgba(0,122,255,.09) 0%,rgba(255,255,255,.88) 100%);
+    --accent-gradient:linear-gradient(135deg,#0284c7 0%,#0ea5e9 55%,#0891b2 100%);
+    --accent-glow:rgba(14,165,233,.18);
+    --accent-light:rgba(2,132,199,.10);
+    --accent-border:rgba(2,132,199,.28);
+    --dl-bg:linear-gradient(180deg,rgba(14,165,233,.11) 0%,rgba(255,255,255,.88) 100%);
     --phone-frame:#0f172a;
     --phone-bg:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);
     --phone-bar-bg:rgba(255,255,255,.92);
     --chip-bg:rgba(255,255,255,.94);
-    --specular:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.90) 50%,transparent 100%);
-    --shadow-card:inset 0 1px 0 rgba(255,255,255,.90),0 8px 28px -6px rgba(15,23,42,.08);
+    --specular:linear-gradient(90deg,transparent 0%,rgba(14,165,233,.32) 50%,transparent 100%);
+    --shadow-card:0 10px 30px -18px rgba(15,23,42,.20);
     --ok:#059669;
     --amber:#d97706;
-    --warn-bg:rgba(0,122,255,.08);
+    --warn-bg:rgba(2,132,199,.08);
   }
 
   *{margin:0;padding:0;box-sizing:border-box}
@@ -145,11 +145,11 @@
       radial-gradient(480px 360px at 92% 18%,var(--bg-grad-2),transparent 72%),
       var(--bg);
     color:var(--text-1);
-    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Inter","Segoe UI",Roboto,sans-serif;
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     line-height:1.6;
     -webkit-font-smoothing:antialiased;
     overflow-x:hidden;
-    transition:background-color .25s cubic-bezier(.22,1,.36,1),color .25s cubic-bezier(.22,1,.36,1);
+    transition:background-color .2s ease,color .2s ease;
   }
   .wrap{max-width:72rem;margin:0 auto;padding:0 1rem}
   @media(min-width:640px){.wrap{padding:0 1.5rem}}

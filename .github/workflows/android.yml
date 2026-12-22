@@ -143,15 +143,16 @@ jobs:
           cp ci/debug.keystore android/app/debug.keystore
           PYTHON_BIN=$(command -v python3 || command -v python)
           "$PYTHON_BIN" - <<'EOF'
-          import os, re, subprocess
+          import json, os, re, subprocess
+          pkg_ver = json.load(open("package.json"))["version"]
           path = "android/app/build.gradle"
           src = open(path).read()
           sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
           run = os.environ.get("GITHUB_RUN_NUMBER", "1")
           src = re.sub(r"versionCode\s+\d+", "versionCode " + run, src)
-          src = re.sub(r'versionName\s+"[^"]*"', 'versionName "1.0+' + sha + '"', src)
+          src = re.sub(r'versionName\s+"[^"]*"', f'versionName "{pkg_ver}+{sha}"', src)
           open(path, "w").write(src)
-          print("Stamped versionCode " + run + ", versionName 1.0+" + sha)
+          print(f"Stamped versionCode {run}, versionName {pkg_ver}+{sha}")
           EOF
 
       - name: Build debug APK
@@ -164,5 +165,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
-          name: DairyFarm-v1.0+${{ env.SHORT_SHA }}
+          name: DairyFarm-v0.1.1+${{ env.SHORT_SHA }}
           path: frontend/android/app/build/outputs/apk/debug/DairyFarm-v.apk

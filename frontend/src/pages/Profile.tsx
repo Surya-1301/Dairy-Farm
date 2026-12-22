@@ -412,7 +412,7 @@ function Profile() {
               Full Name <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 text-sm">👤</span>
+              <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300 text-sm">👤</span>
               <input
                 type="text"
                 value={name}
@@ -435,7 +435,7 @@ function Profile() {
               Phone Number
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 text-sm">📞</span>
+              <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300 text-sm">📞</span>
               <input
                 type="tel"
                 value={phone}
@@ -457,7 +457,7 @@ function Profile() {
               Farm / Dairy Name
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 text-sm">🌾</span>
+              <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300 text-sm">🌾</span>
               <input
                 type="text"
                 value={farmName}
@@ -483,7 +483,7 @@ function Profile() {
               </span>
             </div>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400 text-sm">✉️</span>
+              <span className="pointer-events-none z-10 absolute inset-y-0 left-3 flex items-center text-slate-400 dark:text-slate-300 text-sm">✉️</span>
               <input
                 type="email"
                 value={email}

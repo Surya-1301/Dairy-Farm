@@ -1,5 +1,6 @@
 {
   "name": "dairy-farm",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "dev": "npm --prefix 'frontend' run dev",

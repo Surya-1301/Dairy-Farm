@@ -685,9 +685,9 @@ function Customers() {
       </div>
 
       {/* Sticky Search Bar */}
-      <div className="sticky top-[57px] md:top-[65px] z-20 -mx-4 px-4 py-2 bg-slate-50/95 backdrop-blur dark:bg-[#121212]/95 md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent">
+      <div className="sticky top-[calc(57px+var(--safe-area-inset-top))] md:top-[calc(65px+var(--safe-area-inset-top))] z-20 -mx-4 px-4 py-2 bg-slate-50/85 backdrop-blur dark:bg-[#161616]/85 md:static md:mx-0 md:px-0 md:py-0 md:bg-transparent md:dark:bg-transparent md:backdrop-blur-none">
         <div className="relative">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+          <span className="pointer-events-none z-10 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-300">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
             </svg>
@@ -755,7 +755,7 @@ function Customers() {
                   Customer Name *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">👤</span>
+                  <span className="pointer-events-none z-10 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-300">👤</span>
                   <input
                     type="text"
                     value={formData.name}
