@@ -47,7 +47,7 @@ p {
 
 /* Optimize for tap highlighting */
 * {
-  -webkit-tap-highlight-color: rgba(59, 130, 246, 0.1);
+  -webkit-tap-highlight-color: rgba(0, 122, 255, 0.12);
 }
 
 /* Hide native number input spin buttons */
@@ -86,10 +86,14 @@ input[type="search"]::-ms-reveal {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Apple Fluid UI Blue — Light & Dark Liquid Glass Theme */
 :root {
-  font-family: "Poppins", "Segoe UI", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", sans-serif;
   color: #0f172a;
-  background: linear-gradient(140deg, #f8fbff 0%, #f5f7ff 50%, #f1fcf9 100%);
+  background:
+    radial-gradient(640px 420px at 14% -4%, rgba(0, 122, 255, 0.11), transparent 70%),
+    radial-gradient(520px 380px at 88% 8%, rgba(90, 200, 250, 0.13), transparent 70%),
+    #f4f7fc;
 }
 
 body {
@@ -97,114 +101,139 @@ body {
   min-height: 100vh;
 }
 
-/* Dark mode: applied when <html> has the "dark" class (see src/utils/theme.ts).
-   These overrides retarget the same utility classes already used throughout
-   the app, so existing pages get dark styling without needing every
-   component rewritten individually. */
+/* Fluid Apple spring transitions on interactive controls */
+button, a, .card, nav {
+  transition:
+    background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light-mode Liquid Glass polish for floating bars & cards */
+html:not(.dark) header,
+html:not(.dark) .bottom-nav {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-color: rgba(0, 122, 255, 0.10) !important;
+}
+
+html:not(.dark) .bg-slate-50,
+html:not(.dark) .bg-gray-50 {
+  background-color: #f4f7fc;
+}
+
+html:not(.dark) .bg-brand-500,
+html:not(.dark) .bg-blue-600 {
+  background-image: linear-gradient(135deg, #007aff 0%, #2b95ff 100%);
+  box-shadow: 0 8px 20px -8px rgba(0, 122, 255, 0.55);
+}
+
+/* Dark mode: Apple Fluid Midnight Blue */
 html.dark {
   color-scheme: dark;
 }
 
 html.dark,
 html.dark body {
-  background: #161616;
-  color: #f0f0f0;
+  background:
+    radial-gradient(680px 440px at 18% -6%, rgba(10, 132, 255, 0.16), transparent 70%),
+    radial-gradient(540px 400px at 90% 12%, rgba(90, 200, 250, 0.10), transparent 72%),
+    #050a14;
+  color: #f8fafc;
 }
 
-/* Mobile fix: only animate buttons/cards, not every cell in the big milk table */
-button, a, .card, nav {
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
-}
-
-/* Page-level containers (Layout, BottomNav, full-screen auth pages) share this
-   neutral near-black so the whole app reads as one consistent surface. */
 html.dark .bg-slate-50,
-html.dark .bg-gray-50 {
-  background-color: #161616 !important;
+html.dark .bg-gray-50,
+html.dark .dark\:bg-\[\#161616\] {
+  background-color: #050a14 !important;
 }
 
-/* Cards sit one step lighter than the page background, with a visible edge
-   so they read as distinct surfaces instead of blending into the page. */
 html.dark .bg-white,
 html.dark .bg-white\/90,
-html.dark .bg-white\/95 {
-  background-color: #212121 !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0));
+html.dark .bg-white\/95,
+html.dark .dark\:bg-\[\#212121\] {
+  background-color: rgba(14, 22, 40, 0.80) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0));
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
 }
 
-html.dark .bg-slate-100 {
-  background-color: #262626 !important;
+html.dark .bg-slate-100,
+html.dark .dark\:bg-\[\#1c1c1c\],
+html.dark .dark\:bg-\[\#252525\] {
+  background-color: rgba(20, 32, 58, 0.78) !important;
 }
 
 html.dark .border-slate-100,
-html.dark .border-slate-200 {
-  border-color: #333333 !important;
+html.dark .border-slate-200,
+html.dark .dark\:border-\[\#333\],
+html.dark .dark\:border-\[\#333333\] {
+  border-color: rgba(148, 163, 184, 0.15) !important;
 }
 
-html.dark .border-slate-300 {
-  border-color: #444444 !important;
+html.dark .border-slate-300,
+html.dark .dark\:border-\[\#444\] {
+  border-color: rgba(148, 163, 184, 0.24) !important;
 }
 
 html.dark .text-slate-900,
 html.dark .text-slate-800 {
-  color: #f5f5f5 !important;
+  color: #f8fafc !important;
 }
 
 html.dark .text-slate-700 {
-  color: #e0e0e0 !important;
+  color: #e2e8f0 !important;
 }
 
 html.dark .text-slate-600,
 html.dark .text-slate-500,
 html.dark .text-gray-500,
 html.dark .text-gray-600 {
-  color: #a3a3a3 !important;
+  color: #94a3b8 !important;
 }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #1c1c1c;
-  color: #f0f0f0;
-  border-color: #444444;
+  background-color: rgba(9, 15, 29, 0.86);
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.22);
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #737373;
+  color: #64748b;
 }
 
 html.dark table {
-  color: #f0f0f0;
+  color: #f8fafc;
 }
 
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-100:hover {
-  background-color: #262626 !important;
+  background-color: rgba(30, 46, 82, 0.65) !important;
 }
 
-/* Plain black shadows are invisible on a dark background, so give cards a
-   soft glow + faint outline instead so they visibly lift off the page. */
 html.dark .shadow,
 html.dark .shadow-sm,
 html.dark .shadow-md,
 html.dark .shadow-lg,
 html.dark .shadow-xl,
 html.dark .shadow-2xl {
-  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.07) !important;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(100, 160, 255, 0.09) !important;
 }
 
-/* Keep primary brand/action buttons popping with a subtle colored ring. */
-html.dark .bg-blue-600 {
-  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
-}
-
+html.dark .bg-blue-600,
 html.dark .bg-brand-500 {
-  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35);
+  background-image: linear-gradient(135deg, #0a84ff 0%, #38bdf8 100%);
+  box-shadow: 0 8px 22px -8px rgba(10, 132, 255, 0.6), 0 0 0 1px rgba(90, 200, 250, 0.35);
 }
 
 html.dark .bg-emerald-50 {
-  background-color: rgba(16, 185, 129, 0.12) !important;
+  background-color: rgba(52, 211, 153, 0.12) !important;
 }
 
 html.dark .bg-red-50 {
@@ -212,5 +241,5 @@ html.dark .bg-red-50 {
 }
 
 html.dark .bg-amber-50 {
-  background-color: rgba(245, 158, 11, 0.12) !important;
+  background-color: rgba(251, 191, 36, 0.12) !important;
 }

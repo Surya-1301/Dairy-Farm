@@ -7,27 +7,27 @@ export default {
       colors: {
         brand: {
           50: "#eef6ff",
-          100: "#d7e9ff",
-          200: "#b9d7fe",
-          300: "#8ec0fd",
-          400: "#5ca1fa",
-          500: "#1763d6",
-          600: "#144fb0",
-          700: "#124aa2",
-          800: "#194185",
-          900: "#1e3a8a",
-          950: "#172554"
+          100: "#dceeff",
+          200: "#b8dbff",
+          300: "#7cc0ff",
+          400: "#409cff",
+          500: "#007aff",
+          600: "#0062cc",
+          700: "#004ea8",
+          800: "#003c85",
+          900: "#002b61",
+          950: "#050b18"
         },
         milk: {
           morning: "#f59e0b",
-          evening: "#7c3aed"
+          evening: "#5856d6"
         }
       },
       borderRadius: {
-        card: "16px"
+        card: "20px"
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15,23,42,.06), 0 8px 24px -12px rgba(15,23,42,.15)"
+        card: "0 12px 32px -12px rgba(0, 122, 255, 0.14), 0 2px 6px rgba(15, 23, 42, 0.04)"
       },
       minHeight: {
         touch: "48px",

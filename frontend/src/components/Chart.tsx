@@ -52,7 +52,7 @@ function Chart({ data }: ChartProps) {
                 itemStyle={{ color: chartText }}
               />
               <Legend formatter={(value) => value === "morning" ? "Morning (M)" : "Evening (E)"} wrapperStyle={{ color: chartText }} />
-              <Line type="monotone" dataKey="morning" stroke="#1763d6" strokeWidth={2} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey="morning" stroke="#007aff" strokeWidth={2.5} dot={{ r: 3 }} />
               <Line type="monotone" dataKey="evening" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
