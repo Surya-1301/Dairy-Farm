@@ -1,5 +1,5 @@
 [build]
-  publish = "download-page"
+  publish = "."
   command = ""
 
 [[headers]]
