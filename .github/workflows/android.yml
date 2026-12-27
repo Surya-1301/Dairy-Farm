@@ -150,15 +150,20 @@ jobs:
           PYTHON_BIN=$(command -v python3 || command -v python)
           "$PYTHON_BIN" - <<'EOF'
           import json, os, re, subprocess
-          pkg_ver = json.load(open("package.json"))["version"]
+          ref = os.environ.get("GITHUB_REF", "")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          if ref.startswith("refs/tags/v") and ref_name:
+            ver = ref_name[1:]
+          else:
+            ver = json.load(open("package.json"))["version"]
           path = "android/app/build.gradle"
           src = open(path).read()
           sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
           run = os.environ.get("GITHUB_RUN_NUMBER", "1")
           src = re.sub(r"versionCode\s+\d+", "versionCode " + run, src)
-          src = re.sub(r'versionName\s+"[^"]*"', f'versionName "{pkg_ver}+{sha}"', src)
+          src = re.sub(r'versionName\s+"[^"]*"', f'versionName "{ver}+{sha}"', src)
           open(path, "w").write(src)
-          print(f"Stamped versionCode {run}, versionName {pkg_ver}+{sha}")
+          print(f"Stamped versionCode {run}, versionName {ver}+{sha}")
           EOF
 
       - name: Build debug APK
