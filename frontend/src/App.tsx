@@ -4,6 +4,7 @@ import { App as CapacitorApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { StatusBar } from "@capacitor/status-bar";
 import { requestNativePermissions } from "./utils/nativeFiles";
+import { AppUpdateChecker } from "./components/AppUpdateChecker";
 import Layout from "./components/Layout";
 import { getActiveUser, isAuthReady, isAuthenticated, subscribeAuthState } from "./firebase/auth";
 import CustomerDetails from "./pages/CustomerDetails";
@@ -107,6 +108,7 @@ function App() {
 
   return (
     <>
+      <AppUpdateChecker />
       <Routes>
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/bridge" element={<AuthBridge />} />

@@ -1,7 +1,13 @@
 name: Android APK
 
 on:
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 concurrency:
   group: android-apk
@@ -160,10 +166,31 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: mv android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/DairyFarm-v.apk"
+        run: |
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER=$(node -p "require('./package.json').version")
+          fi
+          echo "APK_NAME=DairyFarm-v${VER}.apk" >> "$GITHUB_ENV"
+          echo "ARTIFACT_NAME=DairyFarm-v${VER}+${SHORT_SHA}" >> "$GITHUB_ENV"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "android/app/build/outputs/apk/debug/DairyFarm-v${VER}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
-          name: DairyFarm-v0.1.1+${{ env.SHORT_SHA }}
-          path: frontend/android/app/build/outputs/apk/debug/DairyFarm-v.apk
+          name: ${{ env.ARTIFACT_NAME }}
+          path: frontend/android/app/build/outputs/apk/debug/${{ env.APK_NAME }}
+
+      - name: Delete existing APK asset if present
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete-asset "${{ github.ref_name }}" "$APK_NAME" --yes || true
+
+      - name: Attach APK to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: frontend/android/app/build/outputs/apk/debug/${{ env.APK_NAME }}
