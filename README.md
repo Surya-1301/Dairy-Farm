@@ -13,20 +13,21 @@
 
 | 🌐 Live Web App | 📱 Android App |
 |---|---|
-| [dairy-farm.tech](https://www.dairy-farm.tech) | [https://www.dairyfarm.dpdns.org](https://www.dairyfarm.dpdns.org) |
+| [dairy-farm.tech](https://www.dairy-farm.tech) | [dairyfarm.dpdns.org](https://www.dairyfarm.dpdns.org) |
 
 </div>
 
 ---
 
-## 📱 Android Application & Download Portal
+## 📱 Android App
 
 ![Dairy Farm Download](frontend/public/app.png)
 
 Dairy Farm is packaged as a high-performance Android app using Capacitor — sharing the identical interface, customer data, and Firestore backend as the web portal.
 
 The standalone APK download portal lives in [`download-page/`](download-page/index.html) and deploys directly to Netlify with zero build step:
-- **Live GitHub Releases:** Automatically fetches the latest `.apk`, version tag, file size, release date, changelog, and previous releases from GitHub.
+- **Live GitHub Releases:** Automatically fetches the latest `.apk`, version tag, file size, release date (preferring the APK asset's `updated_at` timestamp for same-release rebuilds), changelog, and previous releases from GitHub.
+- **In-App Auto-Updater:** Native Android updater (`AppUpdaterPlugin` + `AppUpdateChecker`) checks GitHub Releases on launch, detects newer versions and same-release APK rebuilds (`asset.updated_at` vs `lastUpdateTime`), shows download progress, and opens the Android package installer directly.
 - **Verification & Desktop QR:** Displays the APK **SHA-256** checksum with one-click copy and generates a scannable QR code (`qr.min.js`) for instant phone downloads.
 - **Adaptive Theme & iOS Notice:** Dark/Light mode toggle with system preference detection, plus an automatic banner guiding iPhone/iPad visitors to the web app.
 
@@ -107,7 +108,7 @@ Dairy-Farm/
 │  ├─ public/                 # Static assets, circular favicons (PNG, ICO), PWA manifest
 │  ├─ src/
 │  │  ├─ assets/              # Association logos (logo-round.png, banner)
-│  │  ├─ components/          # Reusable UI (CustomerTable, SummaryTable, Layout, BottomNav, Chart)
+│  │  ├─ components/          # Reusable UI (CustomerTable, SummaryTable, Layout, BottomNav, Chart, AppUpdateChecker)
 │  │  ├─ firebase/            # Firebase client initialization & Auth helpers
 │  │  ├─ pages/               # Application pages:
 │  │  │  ├─ Login.tsx         # Sign-in, sign-up with OTP verification
@@ -193,10 +194,9 @@ npm run build
 
 ## 📦 Building the Android App
 
-### Option A: Automated via GitHub Actions
-1. Navigate to the GitHub repository: **Actions** → **Android APK**
-2. Click **Run workflow** on the `main` branch.
-3. Once completed, download the `dairy-farm-debug-apk` artifact.
+### Option A: Automated via GitHub Actions & Releases
+1. **Release APK (recommended):** Push a version tag (e.g., `git tag v0.1.2 && git push origin v0.1.2`). The **Android APK** workflow builds `DairyFarm-v<version>.apk`, replaces any existing asset of the same name on that release, and attaches it to the GitHub Release — notifying installed Android apps automatically.
+2. **Manual build:** Navigate to **Actions** → **Android APK** → **Run workflow** on `main`, then download the `DairyFarm-v<version>+<sha>` artifact.
 
 ### Option B: Local Android Build
 ```bash
