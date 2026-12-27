@@ -1072,7 +1072,8 @@
       if(rel.tag_name) data.softwareVersion = rel.tag_name;
       if(url) data.downloadUrl = url;
       if(apk && apk.size) data.fileSize = fmtBytes(apk.size);
-      if(rel.published_at) data.datePublished = rel.published_at;
+      var updatedDate = (apk && apk.updated_at) || rel.published_at;
+      if(updatedDate) data.datePublished = updatedDate;
       el.textContent = JSON.stringify(data);
     }catch(e){}
   }
@@ -1110,7 +1111,8 @@
 
       document.getElementById("reqVer").textContent = ver || "–";
       document.getElementById("reqSize").textContent = apk ? fmtBytes(apk.size) : "–";
-      document.getElementById("reqDate").textContent = rel.published_at ? fmtDate(rel.published_at) : "–";
+      var relUpdated = (apk && apk.updated_at) || rel.published_at;
+      document.getElementById("reqDate").textContent = relUpdated ? fmtDate(relUpdated) : "–";
 
       setQr(url, ver);
       updateJsonLd(rel, apk, url);
@@ -1153,7 +1155,8 @@
           var pUrl = pApk ? pApk.browser_download_url : (pr.html_url || FALLBACK_REL_URL);
           var pVer = fmtTag(pr.tag_name);
           var pSha = extractSha256(pApk, pr);
-          var details = [fmtDate(pr.published_at), pApk ? fmtBytes(pApk.size) : ""].filter(Boolean).join(" · ");
+          var pUpdated = (pApk && pApk.updated_at) || pr.published_at;
+          var details = [fmtDate(pUpdated), pApk ? fmtBytes(pApk.size) : ""].filter(Boolean).join(" · ");
           return '<div class="prev-row">'+
             '<div class="prev-info"><b>'+esc(pVer || pr.name || "Release")+'</b><span>'+esc(details)+'</span>'+
             (pSha ? '<span class="prev-hash">SHA-256: '+esc(pSha.slice(0,16))+'…'+esc(pSha.slice(-8))+'</span>' : '')+
